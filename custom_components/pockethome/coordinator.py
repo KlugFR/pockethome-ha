@@ -7,7 +7,7 @@ from datetime import timedelta
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import DOMAIN, SCAN_INTERVAL_SECONDS
+from .const import DOMAIN, RADIO_INTERVAL_SECONDS, SCAN_INTERVAL_SECONDS
 from .protocol import PocketHomeClient
 
 _LOGGER = logging.getLogger(__name__)
@@ -21,6 +21,7 @@ class PocketHomeCoordinator(DataUpdateCoordinator):
         super().__init__(hass, _LOGGER, name=DOMAIN, update_interval=timedelta(seconds=SCAN_INTERVAL_SECONDS))
         self.client = client
         self.rated_power: dict[int, float | None] = {}  # adresse -> W, saisi dans HA (entité RatedPower)
+        self._radio_at = time.monotonic()  # dernier relevé radio (le premier a lieu 10 min après le démarrage, pour ne pas le retarder)
         self._programs: dict[int, tuple[str, float]] = {}  # numéro -> (nom, instant de lecture)
 
     async def _program_names(self, rooms) -> dict[int, str]:
@@ -37,9 +38,23 @@ class PocketHomeCoordinator(DataUpdateCoordinator):
                 self._programs[n] = (name, now)
         return {n: v[0] for n, v in self._programs.items()}
 
+    async def _radio_rooms(self, rooms):
+        """Toutes les RADIO_INTERVAL_SECONDS : relevé radio des thermostats joignables (le cache de la centrale est sinon périmé)."""
+        now = time.monotonic()
+        if now - self._radio_at < RADIO_INTERVAL_SECONDS:
+            return rooms
+        self._radio_at = now  # même en cas d'échec : pas de nouvel essai à la minute suivante
+        try:
+            fresh = {r.address: r for r in await self.client.refresh_rooms()}
+        except (ConnectionError, ValueError) as err:
+            _LOGGER.warning("relevé radio impossible : %s", err)
+            return rooms
+        return [fresh.get(r.address, r) for r in rooms]
+
     async def _async_update_data(self):
         try:
             rooms = await self.client.rooms()
+            rooms = await self._radio_rooms(rooms)
             modes = await self.client.modes()
             programs = await self._program_names(rooms)
         except (ConnectionError, ValueError) as err:

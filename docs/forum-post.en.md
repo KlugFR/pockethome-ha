@@ -40,8 +40,8 @@ I built a custom integration for the **Elektrobock PocketHome** heating system (
 **Good to know**
 - Tested on my installation only: one PH-CJ39 WiFi, PH-ET7-V thermostats and a PH-BP1-P9 receiver. Other models of the range are untested.
 - The central unit is flaky: it sometimes ignores a request or answers about another room. The client checks every reply and retries, and writes are verified by a read-back.
-- Battery safety: the integration reads the central unit's cache every 60 s and never forces a radio read on its own. A "refresh (radio)" button does it on demand, with a 5 min cooldown.
-- Energy is an estimate: the heating output is sampled every 60 s and multiplied by the radiator power you enter.
+- Battery safety: the central unit's cache can be hours out of date, so besides reading it every 60 s the integration does a radio read of each reachable thermostat every 10 min (this costs thermostat battery). A "refresh (radio)" button does it on demand, with a 5 min cooldown.
+- Energy is an estimate: the heating output is read by radio every 10 min and multiplied by the radiator power you enter, so short heating bursts can be miscounted.
 - The German and Czech translations have not been reviewed by native speakers: corrections welcome.
 - Not verified yet: whether a radio refresh pushes a new summer/holiday mode to the thermostats.
 

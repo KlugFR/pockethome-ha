@@ -66,11 +66,11 @@ Open the *Chauffage* view or any dashboard, pencil → ⋮ → *Edit in YAML*, a
 `pockethome.get_program`, `get_programs`, `set_program`, `copy_day` (see *Developer tools → Actions*).
 
 ## Good to know
-- **Radio and batteries**: the integration polls the central unit's cache (no radio) every 60 s. The **Refresh thermostat (radio)** button forces a radio read (5 min cooldown): each radio exchange costs thermostat battery.
+- **Radio and batteries**: the integration reads the central unit's cache every 60 s, but that cache can be hours out of date (the thermostat only reports now and then). So every **10 minutes** it also does a radio read of each reachable thermostat; this is what makes temperature and the heating state (hence the energy estimate) real. Each radio exchange costs thermostat battery: expect shorter battery life. The **Refresh thermostat (radio)** button does the same on demand (5 min cooldown).
 - The unit is flaky: it sometimes ignores a request or answers about another room. The client checks every reply and retries; writes are verified by a read-back.
 - Programs are written whole (like the app). Names: 16 characters (Latin-1).
 - Program 1, the factory default, repeats start times for unused slots; the integration hides them.
-- Energy is estimated: the thermostat output is sampled every 60 s and multiplied by the radiator power you entered.
+- Energy is estimated: the thermostat output is read by radio every 10 min (and held between reads), multiplied by the radiator power you entered. A radiator that heats for less than 10 min between two reads can be miscounted.
 - Not verified: whether a radio refresh pushes a new mode (summer/holiday) to the thermostats. See [`docs/protocole.fr.md`](docs/protocole.fr.md) for the reverse-engineered protocol and its confidence levels.
 - Entity names and the cards are translated; the protocol notes are in French.
 

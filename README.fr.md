@@ -66,11 +66,11 @@ Dans l'onglet voulu : crayon → ⋮ → *Modifier en YAML*, puis coller [`dashb
 `pockethome.get_program`, `get_programs`, `set_program`, `copy_day` (*Outils de développement → Actions*).
 
 ## À savoir
-- **Radio et piles** : lecture du cache de la centrale (sans radio) toutes les 60 s. Le bouton **Actualiser le thermostat (radio)** force une lecture radio (5 min minimum entre deux appuis) : chaque échange radio coûte de la pile.
+- **Radio et piles** : lecture du cache de la centrale toutes les 60 s, mais ce cache peut avoir des heures de retard (le thermostat ne remonte son état que de temps en temps). Toutes les **10 minutes**, l'intégration fait donc aussi un relevé radio de chaque thermostat joignable : c'est ce qui rend la température et l'état de chauffe (donc l'estimation d'énergie) réels. Chaque échange radio coûte de la pile : les piles dureront moins longtemps. Le bouton **Actualiser le thermostat (radio)** fait la même chose à la demande (5 min minimum entre deux appuis).
 - La centrale est capricieuse : elle ignore parfois une requête ou répond pour une autre pièce. Le client vérifie chaque réponse et réessaie ; les écritures sont contrôlées par relecture.
 - Les programmes sont écrits en entier (comme l'app). Noms : 16 caractères (Latin-1).
 - Le programme 1, d'usine, répète les débuts pour les plages inutilisées : l'intégration les masque.
-- L'énergie est estimée : état de la sortie relevé toutes les 60 s × puissance saisie.
+- L'énergie est estimée : état de la sortie relevé par radio toutes les 10 min (et tenu entre deux relevés) × puissance saisie. Un radiateur qui chauffe moins de 10 min entre deux relevés peut être mal compté.
 - Non vérifié : l'actualisation radio ne prouve pas que les thermostats prennent un nouveau mode (été/vacances). Protocole et niveaux de confiance : [`docs/protocole.fr.md`](docs/protocole.fr.md).
 
 ## Développement
