@@ -55,7 +55,7 @@ Dans l'onglet voulu : crayon → ⋮ → *Modifier en YAML*, puis coller [`dashb
 - type: custom:pockethome-modes-card       # été / absence / vacances
 - type: custom:pockethome-rooms-card       # thermostats : chauffage, programme, énergie du jour
     # total_label: Chauffage total (maison + atelier)
-    # extra_energy: sensor.shelly_..._energy   # ajoute un autre capteur d'énergie (kWh ou Wh) au total
+    # extra_energy: sensor.shelly_..._energy   # affiché après le total maison : « maison + celui-ci » (kWh ou Wh)
 - type: custom:pockethome-program-card     # éditeur ; `program: 10` fige un programme
 ```
 

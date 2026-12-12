@@ -55,7 +55,7 @@ Open the *Chauffage* view or any dashboard, pencil → ⋮ → *Edit in YAML*, a
 - type: custom:pockethome-modes-card       # summer / absence / holiday
 - type: custom:pockethome-rooms-card       # thermostats: heating, program drop-down, energy of the day
     # total_label: Heating total (house + workshop)
-    # extra_energy: sensor.shelly_..._energy   # add another energy sensor (kWh or Wh) to the total
+    # extra_energy: sensor.shelly_..._energy   # shown after the house total as "house + this" (kWh or Wh)
 - type: custom:pockethome-program-card     # program editor; `program: 10` fixes one program
 ```
 

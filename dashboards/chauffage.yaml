@@ -17,7 +17,7 @@ sections:
     cards:
       - type: custom:pockethome-rooms-card
         title: Thermostats
-        # Option : ajouter au total un capteur d'énergie hors centrale (ex. Shelly, en kWh ou Wh) et nommer le total.
+        # Option : afficher, après le total maison, un capteur d'énergie hors centrale (ex. Shelly, en kWh ou Wh) et nommer le total.
         # total_label: Chauffage total (maison + atelier)
         # extra_energy: sensor.shelly_atelier_energy
   - type: grid

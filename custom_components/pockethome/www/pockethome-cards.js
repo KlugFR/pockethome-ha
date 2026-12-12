@@ -136,8 +136,8 @@ class PocketHomeRoomsCard extends HTMLElement {
     const extra = [].concat(this._config.extra_energy || []);   // e.g. a Shelly energy sensor outside the central unit
     this._loadToday([...rooms.filter((r) => r.energy).map((r) => r.energy.id), ...extra]);
     const kwh = (v) => `${v.toLocaleString(undefined, { maximumFractionDigits: 2 })} kWh`;
-    let totalKwh = 0, anyKwh = false;
-    for (const id of extra) if (this._today?.[id] !== undefined) { totalKwh += this._today[id]; anyKwh = true; }
+    let houseKwh = 0, extraKwh = 0, anyHouse = false, anyExtra = false;
+    for (const id of extra) if (this._today?.[id] !== undefined) { extraKwh += this._today[id]; anyExtra = true; }
     const html = rooms.map((r, i) => {
       const a = r.climate.attributes;
       const unavailable = r.climate.state === "unavailable";
@@ -145,7 +145,7 @@ class PocketHomeRoomsCard extends HTMLElement {
       const options = r.select ? (r.select.attributes.options || []).map((o) => `<option value="${esc(o)}"${o === r.select.state ? " selected" : ""}>${esc(o)}</option>`).join("") : "";
       const t = a.current_temperature, sp = a.temperature;
       const today = r.energy ? this._today?.[r.energy.id] : undefined;
-      if (today !== undefined) { totalKwh += today; anyKwh = true; }
+      if (today !== undefined) { houseKwh += today; anyHouse = true; }
       const usage = today !== undefined
         ? `<div class="usage" data-more="${esc(r.energy.id)}" role="button" tabindex="0">⚡ ${kwh(today)} ${text(this._hass, "today")}</div>` : "";
       return `<div class="room">
@@ -156,7 +156,7 @@ class PocketHomeRoomsCard extends HTMLElement {
         ${usage}
       </div>`;
     }).join("") + `<div class="room total"><div class="head"><span class="name">${esc(this._config.total_label || text(this._hass, "total"))}</span>
-      <span class="temps">${anyKwh ? `${kwh(totalKwh)} ${text(this._hass, "today")}` : "—"}</span></div></div>`;
+      <span class="temps">${anyHouse || anyExtra ? [anyHouse && kwh(houseKwh), anyExtra && kwh(extraKwh)].filter(Boolean).join(" + ") : "—"}</span></div></div>`;
     const container = this._root.querySelector(".rooms");
     if (container.innerHTML !== html) {
       container.innerHTML = html;
