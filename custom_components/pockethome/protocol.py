@@ -12,6 +12,8 @@ from datetime import datetime
 PORT = 4000
 ROOM_CODE = 0x63  # 'c'
 RECORD_LEN = 37
+MAX_ELEMENTS = 64
+REJECTED = bytes.fromhex("37dd4002803d")  # the unit refuses an element range that goes past the end of its list
 UNUSED_SLOT = 0xBD  # 23:50, valeur de remplissage des plages inutilisées
 MAX_SLOTS = 6
 PROGRAM_LEN = 102
@@ -209,8 +211,16 @@ class PocketHomeClient:
     async def room_addresses(self) -> list[int]:
         if self._addresses:
             return self._addresses
-        v = tlv_value(await self._ask(tlv(0x803D, b"\x00\x07")))
-        found = sorted(a for c, a in zip(v[0::2], v[1::2]) if c == ROOM_CODE)
+        # 803d takes (first index, last index), inclusive, over ALL elements (receivers included), and rejects
+        # the whole request when the last index is past the end. So read one element at a time until rejected.
+        elements: list[tuple[int, int]] = []
+        for i in range(MAX_ELEMENTS):
+            data = await self._ask(tlv(0x803D, bytes([i, i])), lambda d: d == REJECTED or (d[:2] == b"\x80\x3d" and len(tlv_value(d)) == 2))
+            if data == REJECTED:
+                break
+            code, address = tlv_value(data)
+            elements.append((code, address))
+        found = sorted(a for c, a in elements if c == ROOM_CODE)
         if not found:
             raise ConnectionError("room list empty or invalid")
         self._addresses = found

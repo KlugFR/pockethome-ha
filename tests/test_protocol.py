@@ -137,6 +137,39 @@ class Trames(unittest.TestCase):
         self.assertEqual(p.tlv_value(bytes.fromhex("b78c400d5048574946495f303030343831")), b"PHWIFI_000481")
 
 
+class ElementList(unittest.TestCase):
+    """803d: (first, last) indexes, inclusive; the unit rejects a range past the end of the list."""
+
+    @staticmethod
+    def client(elements):
+        c = p.PocketHomeClient("unused")
+
+        async def ask(frame, check=None):
+            first, last = frame[4], frame[5]
+            if last >= len(elements):
+                data = p.REJECTED
+            else:
+                body = b"".join(bytes(e) for e in elements[first : last + 1])
+                data = bytes.fromhex("803d") + (0x4000 | len(body)).to_bytes(2, "big") + body
+            assert check is None or check(data)
+            return data
+
+        c._ask = ask
+        return c
+
+    def test_more_than_eight_elements(self):
+        c = self.client([(0x54, 1), (0x54, 2), (0x54, 3), (0x54, 4)] + [(0x63, a) for a in range(1, 9)])
+        self.assertEqual(asyncio.run(c.room_addresses()), list(range(1, 9)))
+
+    def test_fewer_than_eight_elements(self):
+        c = self.client([(0x54, 1), (0x63, 2), (0x63, 1)])
+        self.assertEqual(asyncio.run(c.room_addresses()), [1, 2])
+
+    def test_no_room(self):
+        with self.assertRaises(ConnectionError):
+            asyncio.run(self.client([(0x54, 1)]).room_addresses())
+
+
 if __name__ == "__main__":
     unittest.main()
 
