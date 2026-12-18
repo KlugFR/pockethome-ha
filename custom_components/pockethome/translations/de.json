@@ -30,11 +30,20 @@
       },
       "energy": {
         "name": "Energie"
+      },
+      "setpoint": {
+        "name": "Solltemperatur"
+      },
+      "valve": {
+        "name": "Ventilöffnung"
       }
     },
     "binary_sensor": {
       "no_signal": {
         "name": "Signal verloren"
+      },
+      "heat_request": {
+        "name": "Wärmeanforderung"
       }
     },
     "button": {

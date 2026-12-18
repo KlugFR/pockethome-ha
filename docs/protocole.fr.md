@@ -50,6 +50,16 @@ Température validée : Cuisine 21,9 → 22,0 après actualisation, identique à
 ## Pièces (adresse → nom → programme)
 1 Cuisine → 2 · 2 Dressing → 4 · 3 Petite chambre → 4 · 4 Disque → 2 · 5 Lit → 4 · 6 WC → 1 · 7 Miam → 2.
 
+## Tête de vanne HD (code `48`)
+Clé `48 06 <adr>`, même fiche que pour une pièce sauf ci-dessous (relevé par erotel sur deux centrales, firmwares 11.17 et 11.19, valeurs comparées à l'app) :
+
+| Offset | Contenu |
+|---|---|
+| 8 | bit 1 = la tête demande de la chaleur ✅ |
+| 10 | ouverture de la vanne en % ✅ (pas un bit de sortie ; signe « hors réseau » inconnu ❓) |
+
+Firmware 11.19 : fiche de 39 octets, deux octets de plus à la fin, sens inconnu ❓. L'intégration ne fait que lire ces têtes.
+
 ## Programmes (`800d`, 22 au total)
 Valeur de 102 octets : `NN` + 7 jours (lundi en premier) × 6 plages × `(début, température)` + 1 octet de drapeau + nom ASCII sur 16 octets.
 - Température = octet ÷ 2 ✅ (0x22 = 17 °C, 0x2a = 21, 0x30 = 24).

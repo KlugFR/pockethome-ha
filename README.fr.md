@@ -11,6 +11,7 @@ Langues : English, Français, Deutsch, Čeština (entités, services, cartes). [
 - **Les programmes restent dans la centrale et les thermostats** : HA est une « version web » plus pratique de l'app officielle. Aucun planificateur côté HA.
 - Carte d'édition des programmes (fork de [heating-schedule-card](https://github.com/Pandetthe/heating-schedule-card), MIT) : 22 programmes en liste déroulante, 6 plages par jour, grille de 10 min, copier/coller d'un jour, renommage.
 - Par thermostat : choix du programme, nom dans la centrale, qualité du lien radio, alerte « signal perdu », capteurs de puissance et d'énergie du radiateur.
+- Têtes de vanne HD (code d'élément `48`), **en lecture seule** : température, consigne, ouverture de la vanne, demande de chaleur, programme, lien radio, batterie faible.
 - Modes de la centrale : été, absence (consigne imposée à toutes les pièces), vacances (période + température, ex. hors gel).
 - Blueprint « signal perdu » : notification sur l'app HA mobile quand un thermostat ne répond plus (en général : piles vides).
 - Vue de tableau de bord prête à l'emploi.

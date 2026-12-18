@@ -3,7 +3,7 @@ from __future__ import annotations
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .entity import room_device_info
+from .entity import HeadEntity, room_device_info
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -14,6 +14,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         if not r.unreachable  # pas de pile sur les thermostats hors réseau de cette installation
     ]
     ents += [NoSignal(coordinator, entry, a) for a in coordinator.data["rooms"]]
+    ents += [cls(coordinator, entry, a) for a in coordinator.data["heads"] for cls in (HeadHeatRequest, HeadBattery)]
     async_add_entities(ents)
 
 
@@ -58,3 +59,23 @@ class NoSignal(CoordinatorEntity, BinarySensorEntity):
     @property
     def is_on(self):
         return self.coordinator.data["rooms"][self._address].unreachable
+
+
+class HeadHeatRequest(HeadEntity, BinarySensorEntity):
+    """La tête demande de la chaleur (une tête entrouverte ne demande pas forcément)."""
+
+    key = "heat_request"
+    _attr_translation_key = "heat_request"
+
+    @property
+    def is_on(self):
+        return self._head.heat_request
+
+
+class HeadBattery(HeadEntity, BinarySensorEntity):
+    key = "battery"
+    _attr_device_class = BinarySensorDeviceClass.BATTERY  # on = batterie faible
+
+    @property
+    def is_on(self):
+        return self._head.battery_low

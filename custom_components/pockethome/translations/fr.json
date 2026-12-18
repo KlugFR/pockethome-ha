@@ -30,11 +30,20 @@
       },
       "energy": {
         "name": "Énergie"
+      },
+      "setpoint": {
+        "name": "Consigne"
+      },
+      "valve": {
+        "name": "Ouverture de la vanne"
       }
     },
     "binary_sensor": {
       "no_signal": {
         "name": "Signal perdu"
+      },
+      "heat_request": {
+        "name": "Demande de chaleur"
       }
     },
     "button": {

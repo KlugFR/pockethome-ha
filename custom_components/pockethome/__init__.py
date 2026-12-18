@@ -59,6 +59,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             device = registry.async_get_device(identifiers={(DOMAIN, f"{entry.entry_id}_{address}")})
             if device and device.name != room.name:
                 registry.async_update_device(device.id, name=room.name)
+        for address, head in coordinator.data["heads"].items():
+            device = registry.async_get_device(identifiers={(DOMAIN, f"{entry.entry_id}_head_{address}")})
+            if device and device.name != head.name:
+                registry.async_update_device(device.id, name=head.name)
 
     entry.async_on_unload(coordinator.async_add_listener(_sync_device_names))
     return True
