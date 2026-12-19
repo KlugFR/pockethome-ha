@@ -61,7 +61,7 @@ Trouvée par erotel (issue GitHub #2) sur une PH-CJ39 avec 5 têtes HD et un ré
 
 | Offset | Contenu |
 |---|---|
-| 8 | bit 1 = la tête demande de la chaleur (vu posé sur des têtes ouvertes à 100 %, à 0 pour 0, 9 et 30 %) |
+| 8 | bit 1 = la tête demande de la chaleur (vu à 1 sur des têtes ouvertes à 100 %, à 0 sur des têtes ouvertes à 0, 9 et 30 %) |
 | 10 | **ouverture de la vanne en %**, pas un bit de sortie (vérifié contre l'app sur 5 têtes) |
 
 Programme, consigne, température, batterie faible et nom sont aux mêmes offsets que pour une pièce. Exemples (noms remplacés), 21,6 °C avec consigne 21,5 et vanne à 9 %, puis 18,7 °C avec vanne à 100 % et demande de chaleur :
