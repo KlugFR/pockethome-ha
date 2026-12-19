@@ -1,5 +1,7 @@
 # Protocole local PH-CJ39 (TCP 4000) — observé
 
+(English: [protocol.md](protocol.md))
+
 Source : captures `pockethome.pcap` et `pockethome2.pcap` de l'app EOB PocketHome (macOS), puis rejeu en lecture seule avec `ph_probe.py`. **Aucun rapport avec la spec CJ37** (`PH protokol_v_01.xlsx`) : les trames de cette spec sont ignorées par la CJ39.
 
 Niveau de confiance : ✅ vérifié contre l'app · 🟡 déduit des captures · ❓ inconnu.
@@ -19,11 +21,13 @@ Niveau de confiance : ✅ vérifié contre l'app · 🟡 déduit des captures ·
 | `378c 0000` | nom de la centrale, ASCII (`PHWIFI_000481`) ✅ |
 | `3716 0000` | `IP,masque,passerelle` en ASCII ✅ |
 | `b781 0000` | chaîne `ns-ios` 🟡 |
-| `803d 0002 0007` | liste d'éléments : paires `(code, adresse)` ✅ |
+| `803d 0002 AA BB` | liste d'éléments : paires `(code, adresse)` de l'index AA à l'index BB **inclus**, sur tous les éléments (récepteurs compris) ✅ |
 | `8033 0001 NN` | nom de la pièce NN (1 à 6 vu) 🟡 |
 | `8050 0004 <code> <x> <adr> <mode>` | fiche d'un élément (voir plus bas) |
 | `800d 0001 NN` | programme NN (1 à 22) |
 | `0037 0000` | compteur de changements (toujours 0 ici) ❓ |
+
+**Plage de `803d`** (trouvée par un contributeur, issue GitHub #2) : si BB dépasse la fin de la liste, la centrale rejette toute la requête par `37dd 4002 803d`. Demander `00 07` ne renvoie donc que les 8 premiers éléments d'une liste plus longue, et est rejeté sur une liste de moins de 8. Le client lit un index à la fois jusqu'au rejet.
 
 **Piège (vu le 17 nov. à 11:13)** : une lecture en mode `00` peut renvoyer la fiche d'une *autre* pièce (adresse 1 demandée, pièce 7 reçue). **Toujours vérifier `v[0:3]`** (code, `15`, adresse) contre la clé demandée, et relire sinon.
 
@@ -47,6 +51,8 @@ Clé `63 15 <adr>` pour une pièce (adr 1 à 7), `54 09 01` pour `PK 1`.
 
 Température validée : Cuisine 21,9 → 22,0 après actualisation, identique à l'app. Petite chambre et Lit lisent 0,0 avec `S1 = 0x80` : probablement injoignables.
 
+Firmware 11.19 : fiche de 39 octets (deux octets de plus à la fin, sens inconnu ❓) ; le client les accepte.
+
 ## Pièces (adresse → nom → programme)
 1 Cuisine → 2 · 2 Dressing → 4 · 3 Petite chambre → 4 · 4 Disque → 2 · 5 Lit → 4 · 6 WC → 1 · 7 Miam → 2.
 
@@ -54,7 +60,7 @@ Température validée : Cuisine 21,9 → 22,0 après actualisation, identique à
 Valeur de 102 octets : `NN` + 7 jours (lundi en premier) × 6 plages × `(début, température)` + 1 octet de drapeau + nom ASCII sur 16 octets.
 - Température = octet ÷ 2 ✅ (0x22 = 17 °C, 0x2a = 21, 0x30 = 24).
 - **Début = 8 × heure + minutes ÷ 10** ✅ (8 cases de 10 min par heure, dont 6 utilisées) : `33` = 6 h 30, `39` = 7 h 10, `40` = 8 h, `bd` = 23 h 50. `bd` est la valeur de remplissage des plages inutilisées, celle que l'app propose par défaut. (La règle « pas de 7,5 min » notée avant était une coïncidence.)
-- Remplissage convention de l'app : `bd` avec la température de la dernière plage utilisée. Écriture et relecture vérifiées sur le programme 10 (17 nov.). Une plage inutilisée est `bd` (+ une température sans effet).
+- Remplissage convention de l'app : `bd` avec la température de la dernière plage utilisée. Écriture et relecture vérifiées sur le programme 10 (17 nov.). Une plage inutilisée est `bd` (+ une température sans effet). Les programmes d'usine (le programme 1 par exemple) répètent à la place le début de la dernière plage utilisée : seuls les débuts strictement croissants comptent.
 - Une plage vaut jusqu'au début de la suivante. Les plages sont rangées dans l'ordre horaire.
 - Index 1 `19`, 2 `22`, 3 `18.5 - 21.5`, 4 `18`. Le programme 10 (`Test HA`) est utilisé pour les tests.
 
@@ -67,6 +73,8 @@ Saisi dans l'app : 6 h 30 et 7 h 10, octets `33` et `39` (= 8×6+3 et 8×7+1).
 
 ## État de la sortie d'une pièce ✅
 `v[10]` bit 0 = sortie active. Vu le 17 nov. à 11:15 : consigne de Miam forcée à 23 °C pour 21,9 °C mesurés, `v[10]` passe de `00` à `01` en moins de 2 min. Tout le reste de la fiche est inchangé (température exclue).
+
+**Le cache peut avoir des heures de retard** (18 déc.) : en mode `00`, la centrale renvoie ce que le thermostat a rapporté en dernier, et un thermostat ne rapporte que de temps en temps. Pendant une nuit et une matinée de chauffe (consigne 22 °C, 19,7 °C mesurés, radiateur chaud), le bit de sortie est resté à 0 pour toutes les pièces et la température n'a changé que deux fois en 10 h. Une actualisation radio (mode `04`) de la même pièce a ensuite renvoyé 21,4 °C et sortie active, et le cache a suivi. L'intégration fait donc un relevé radio de chaque thermostat joignable toutes les 10 min.
 
 ## `PK 1` (sortie « chaudière » du PH-BP1-P9)
 Pendant que Miam chauffait (`v[10] = 01`), la fiche de `PK 1` n'a pas changé et `803f 0001 00` (« élément qui a activé la chaudière » ?) a répondu `0000`. Hypothèse 🟡 : les pièces sont des éléments **non prioritaires** (`v[4]` bit 3, `09`/`29`), qui ne commandent pas la chaudière, d'où l'absence de changement. À confirmer avec un élément prioritaire.

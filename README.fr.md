@@ -71,7 +71,7 @@ Dans l'onglet voulu : crayon → ⋮ → *Modifier en YAML*, puis coller [`dashb
 - Les programmes sont écrits en entier (comme l'app). Noms : 16 caractères (Latin-1).
 - Le programme 1, d'usine, répète les débuts pour les plages inutilisées : l'intégration les masque.
 - L'énergie est estimée : état de la sortie relevé par radio toutes les 10 min (et tenu entre deux relevés) × puissance saisie. Un radiateur qui chauffe moins de 10 min entre deux relevés peut être mal compté.
-- Non vérifié : l'actualisation radio ne prouve pas que les thermostats prennent un nouveau mode (été/vacances). Protocole et niveaux de confiance : [`docs/protocole.fr.md`](docs/protocole.fr.md).
+- Non vérifié : l'actualisation radio ne prouve pas que les thermostats prennent un nouveau mode (été/vacances). Protocole et niveaux de confiance : [`docs/protocole.fr.md`](docs/protocole.fr.md) ([English](docs/protocol.md)).
 
 ## Développement
 ```

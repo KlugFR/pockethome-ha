@@ -71,8 +71,8 @@ Open the *Chauffage* view or any dashboard, pencil → ⋮ → *Edit in YAML*, a
 - Programs are written whole (like the app). Names: 16 characters (Latin-1).
 - Program 1, the factory default, repeats start times for unused slots; the integration hides them.
 - Energy is estimated: the thermostat output is read by radio every 10 min (and held between reads), multiplied by the radiator power you entered. A radiator that heats for less than 10 min between two reads can be miscounted.
-- Not verified: whether a radio refresh pushes a new mode (summer/holiday) to the thermostats. See [`docs/protocole.fr.md`](docs/protocole.fr.md) for the reverse-engineered protocol and its confidence levels.
-- Entity names and the cards are translated; the protocol notes are in French.
+- Not verified: whether a radio refresh pushes a new mode (summer/holiday) to the thermostats. See [`docs/protocol.md`](docs/protocol.md) ([français](docs/protocole.fr.md)) for the reverse-engineered protocol and its confidence levels.
+- Entity names and the cards are translated. The protocol notes are in English and French.
 
 ## Development
 ```
