@@ -84,6 +84,9 @@
       },
       "absence": {
         "name": "Nepřítomnost"
+      },
+      "radio_refresh": {
+        "name": "Rádiové čtení každých 10 min"
       }
     },
     "text": {

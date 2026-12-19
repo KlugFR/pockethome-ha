@@ -17,9 +17,10 @@ PROGRAM_TTL = 3600  # les noms de programmes changent rarement
 class PocketHomeCoordinator(DataUpdateCoordinator):
     """data = {"rooms": {adresse: Room}, "heads": {adresse: Head}, "modes": Modes, "programs": {numéro: nom}}"""
 
-    def __init__(self, hass: HomeAssistant, client: PocketHomeClient) -> None:
+    def __init__(self, hass: HomeAssistant, client: PocketHomeClient, radio: bool = True) -> None:
         super().__init__(hass, _LOGGER, name=DOMAIN, update_interval=timedelta(seconds=SCAN_INTERVAL_SECONDS))
         self.client = client
+        self.radio = radio  # option « relevé radio toutes les 10 min »
         self.rated_power: dict[int, float | None] = {}  # adresse -> W, saisi dans HA (entité RatedPower)
         self._radio_at = time.monotonic()  # dernier relevé radio (le premier a lieu 10 min après le démarrage, pour ne pas le retarder)
         self._programs: dict[int, tuple[str, float]] = {}  # numéro -> (nom, instant de lecture)
@@ -41,7 +42,7 @@ class PocketHomeCoordinator(DataUpdateCoordinator):
     async def _radio_rooms(self, rooms):
         """Toutes les RADIO_INTERVAL_SECONDS : relevé radio des thermostats joignables (le cache de la centrale est sinon périmé)."""
         now = time.monotonic()
-        if now - self._radio_at < RADIO_INTERVAL_SECONDS:
+        if not self.radio or now - self._radio_at < RADIO_INTERVAL_SECONDS:
             return rooms
         self._radio_at = now  # même en cas d'échec : pas de nouvel essai à la minute suivante
         try:

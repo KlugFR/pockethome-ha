@@ -84,6 +84,9 @@
       },
       "absence": {
         "name": "Absence"
+      },
+      "radio_refresh": {
+        "name": "Radio read every 10 min"
       }
     },
     "text": {

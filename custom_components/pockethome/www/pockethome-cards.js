@@ -1,5 +1,5 @@
 /* PocketHome dashboard cards (original code, not part of the heating-schedule-card fork).
-   - pockethome-modes-card : summer / absence / holiday of the central unit, entities found automatically.
+   - pockethome-modes-card : summer / absence / holiday of the central unit and the radio read switch, entities found automatically.
    - pockethome-rooms-card : per thermostat: temperature, heating on/off and a drop-down to change its program.
    Entities are found through the Home Assistant entity registry (platform "pockethome"), so
    no entity id has to be written in the dashboard. */
@@ -49,6 +49,7 @@ class PocketHomeModesCard extends HTMLElement {
     group(["summer"]);
     group(["absence", "absence_temp"]);
     group(["holiday", "holiday_temp", "holiday_start", "holiday_end"]);
+    group(["radio_refresh"]);
     const key = JSON.stringify(rows);
     if (key !== this._key) {
       this._key = key;

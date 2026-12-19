@@ -67,7 +67,7 @@ Open the *Chauffage* view or any dashboard, pencil → ⋮ → *Edit in YAML*, a
 `pockethome.get_program`, `get_programs`, `set_program`, `copy_day` (see *Developer tools → Actions*).
 
 ## Good to know
-- **Radio and batteries**: the integration reads the central unit's cache every 60 s, but that cache can be hours out of date (the thermostat only reports now and then). So every **10 minutes** it also does a radio read of each reachable thermostat; this is what makes temperature and the heating state (hence the energy estimate) real. Each radio exchange costs thermostat battery: expect shorter battery life. The **Refresh thermostat (radio)** button does the same on demand (5 min cooldown).
+- **Radio and batteries**: the integration reads the central unit's cache every 60 s, but that cache can be hours out of date (the thermostat only reports now and then). So every **10 minutes** it also does a radio read of each reachable thermostat; this is what makes temperature and the heating state (hence the energy estimate) real. Each radio exchange costs thermostat battery: expect shorter battery life. The **Refresh thermostat (radio)** button does the same on demand (5 min cooldown). The 10-minute read can be turned off: the **Radio read every 10 min** switch on the central unit's device page (then only the cache is read, and energy stays unreliable).
 - The unit is flaky: it sometimes ignores a request or answers about another room. The client checks every reply and retries; writes are verified by a read-back.
 - Programs are written whole (like the app). Names: 16 characters (Latin-1).
 - Program 1, the factory default, repeats start times for unused slots; the integration hides them.
