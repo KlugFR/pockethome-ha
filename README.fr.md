@@ -19,7 +19,7 @@ Langues : English, Français, Deutsch, Čeština (entités, services, cartes). [
 ## Prérequis
 - PH-CJ39 WiFi en mode **LOCAL IP** (appui de 4 à 10 s sur le bouton LOCAL IP ; la LED NET ON-LINE clignote 3,5 s allumée / 0,5 s éteinte). La centrale n'est alors plus visible du cloud du fabricant.
 - Adresse IP de la centrale (réservation DHCP conseillée), port TCP 4000. Le protocole n'a **aucune authentification** : réseau de confiance seulement.
-- Home Assistant 2025.1 ou plus (développé sur 2026.11).
+- Home Assistant **2026.11 ou plus** : les entités `climate` utilisent les attributs `native_*`, qui n'existent qu'à partir de la 2026.11 (en 2026.10 elles ne se chargent pas).
 
 ## Sécurité : le protocole n'est ni chiffré ni authentifié
 En rétro-concevant le protocole, nous avons constaté que les applis officielles parlent à la centrale **en clair sur le port TCP 4000, sans mot de passe, sans jeton et sans chiffrement**. C'est le fonctionnement des applis du fabricant, pas un ajout de cette intégration. Conséquences :

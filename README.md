@@ -19,7 +19,7 @@ Languages: English, Français, Deutsch, Čeština (entities, services, cards). D
 ## Requirements
 - PH-CJ39 WiFi switched to **LOCAL IP** mode (press the LOCAL IP button 4–10 s; the NET ON-LINE LED blinks 3.5 s on / 0.5 s off). In this mode the unit is no longer visible from the vendor cloud.
 - The unit's IP address (give it a DHCP reservation), TCP port 4000. The protocol has **no authentication**: keep the unit on a trusted network.
-- Home Assistant 2025.1 or newer (developed on 2026.11).
+- Home Assistant **2026.11 or newer**: the `climate` entities use the `native_*` attributes, which exist only from 2026.11 (on 2026.10 they fail to load).
 
 ## Security: the protocol is not encrypted or authenticated
 While reverse-engineering the protocol we found that the official apps talk to the central unit in **clear text over TCP port 4000, with no password, no token and no encryption**. This is how the vendor's own apps work, not something this integration adds. Consequences:

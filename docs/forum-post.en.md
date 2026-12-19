@@ -22,7 +22,7 @@ I built a custom integration for the **Elektrobock PocketHome** heating system (
 **Requirements**
 - A **PH-CJ39 WiFi** central unit switched to **LOCAL IP** mode (press the LOCAL IP button for 4–10 s). In this mode it is no longer reachable from the vendor cloud.
 - Its IP address, TCP port 4000. The protocol has **no authentication**, so keep the unit on a trusted network.
-- Home Assistant 2025.1 or newer (developed on 2026.11). Older units such as the PH-CJ37 use a different protocol and are not supported.
+- Home Assistant 2026.11 or newer (the `climate` entities don't load on 2026.10). Older units such as the PH-CJ37 use a different protocol and are not supported.
 
 **Security warning:** while reverse-engineering the protocol I found that the official apps talk to the central unit in **clear text over TCP port 4000, with no password, token or encryption**. Anyone who can reach the unit's IP address can read and change your heating (setpoints, programs, modes), and anyone sniffing the segment can read the traffic. Keep the unit on a trusted network (ideally an isolated VLAN reachable only from Home Assistant), never expose port 4000 to the Internet, and don't put it on a guest or shared Wi-Fi. The integration can't make this safer.
 
