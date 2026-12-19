@@ -45,7 +45,7 @@ Clé `63 15 <adr>` pour une pièce (adr 1 à 7), `54 09 01` pour `PK 1`.
 | 12 | bits 0-3 = dixièmes ✅ ; bit 7 = **batterie faible** ✅ (rouge dans l'app ; vert si 0 ; pas de niveau en %) |
 | 17-32 | nom de la pièce, ASCII sur 16 octets ✅ |
 | 33 | rappel de l'adresse de la pièce |
-| 34-35 | `8a` puis un octet commun à toutes les pièces connectées (`d0`), `d4` pour les 2 injoignables ; sens ❓ |
+| 34-35 | **dernier contact avec le device** 🟡 (contributeur erotel, identique à l'export de l'app sur sa centrale) : 16 bits grand-boutiste = 5 bits jour du mois, 5 bits heure, 6 bits minute. `8a6a` = le 17, 09:42 ; `8ad0` = le 17, 11:16. Dans nos captures : `8a` puis `d0` pour les pièces connectées, `d4` pour les 2 injoignables |
 | 36 | **qualité du lien radio**, plus bas = meilleur 🟡 : WC 46 (5/5), Cuisine 59 (3-4/5), Disque 61 (2/5), Miam 63 (2/5), Dressing 69 (1/5). Seuils exacts des barres ❓ |
 | 4-5 | `v[4]` : drapeaux (bit 0 auto, bit 3 non prioritaire) ; `v[5]` : consigne en demi-degrés ✅ |
 
@@ -55,6 +55,24 @@ Firmware 11.19 : fiche de 39 octets (deux octets de plus à la fin, sens inconnu
 
 ## Pièces (adresse → nom → programme)
 1 Cuisine → 2 · 2 Dressing → 4 · 3 Petite chambre → 4 · 4 Disque → 2 · 5 Lit → 4 · 6 WC → 1 · 7 Miam → 2.
+
+## Tête de vanne HD (code `48`) 🟡
+Trouvée par erotel (issue GitHub #2) sur une PH-CJ39 avec 5 têtes HD et un récepteur chaudière, firmwares 11.17 et 11.19. **Lecture seule : personne n'a essayé d'écrire sur une tête.** Clé `48 06 <adr>` ; `8050 0004 48 06 <adr> 00` lit le cache, le mode `04` (actualisation radio) fonctionne aussi et a pris environ 2 s. C'est la même fiche de 37 octets qu'une pièce, sauf :
+
+| Offset | Contenu |
+|---|---|
+| 8 | bit 1 = la tête demande de la chaleur (vu posé sur des têtes ouvertes à 100 %, à 0 pour 0, 9 et 30 %) |
+| 10 | **ouverture de la vanne en %**, pas un bit de sortie (vérifié contre l'app sur 5 têtes) |
+
+Programme, consigne, température, batterie faible et nom sont aux mêmes offsets que pour une pièce. Exemples (noms remplacés), 21,6 °C avec consigne 21,5 et vanne à 9 %, puis 18,7 °C avec vanne à 100 % et demande de chaleur :
+```
+48060103012b80000000091506802600 00 524f4f4d312020202020202020202020 0182752c
+48060103012b80000200641207802600 00 524f4f4d312020202020202020202020 0183172b
+```
+Comment une tête hors portée est signalée : inconnu ❓.
+
+## Transport USB 🟡
+Toujours d'erotel : le port USB de la centrale est un périphérique série standard (CDC ACM, `/dev/ttyACM0` sous Linux) qui répond aux mêmes trames TLV. Sa centrale est restée en mode SERVER, donc le cloud du fabricant et l'app continuent de marcher à côté (le port TCP 4000 demande le mode LOCAL IP). Environ une requête sur dix reste sans réponse, comme en TCP ; la répéter suffit. Non implémenté dans l'intégration.
 
 ## Programmes (`800d`, 22 au total)
 Valeur de 102 octets : `NN` + 7 jours (lundi en premier) × 6 plages × `(début, température)` + 1 octet de drapeau + nom ASCII sur 16 octets.
@@ -78,7 +96,7 @@ Saisi dans l'app : 6 h 30 et 7 h 10, octets `33` et `39` (= 8×6+3 et 8×7+1).
 
 ## `PK 1` (sortie « chaudière » du PH-BP1-P9)
 Pendant que Miam chauffait (`v[10] = 01`), la fiche de `PK 1` n'a pas changé et `803f 0001 00` (« élément qui a activé la chaudière » ?) a répondu `0000`. Hypothèse 🟡 : les pièces sont des éléments **non prioritaires** (`v[4]` bit 3, `09`/`29`), qui ne commandent pas la chaudière, d'où l'absence de changement. À confirmer avec un élément prioritaire.
-Élément `54 09 01`, nom `PK 1`, invisible dans l'app (ce n'est pas une pièce). L'état on/off n'est pas encore identifié ❓ : fiche `19 26 00 00 00 00 80 00 20 00 2a 00 00` + `01 00 00 ff`.
+Élément `54 09 01`, nom `PK 1`, invisible dans l'app (ce n'est pas une pièce). Fiche `19 26 00 00 00 00 80 00 20 00 2a 00 00` + `01 00 00 ff`. **État on/off** 🟡 (erotel) : offset 10, bit 0. Il passe de `02` à `03` quand une tête prioritaire s'ouvre et demande de la chaleur, et revient à `02` quand les têtes ne demandent plus. Cela va dans le sens de l'hypothèse ci-dessus (les éléments non prioritaires ne commandent pas la chaudière).
 
 ## Consigne et mode (capture 3, WC, vérifié par les relectures)
 Lecture, dans la fiche `8050` : `v[5]` = **consigne en demi-degrés** (0x26 = 19,0 °C) ✅, `v[4]` = drapeaux : `09` = auto, `0a` = manu ✅ (bit 0 = auto, selon la spec).

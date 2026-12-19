@@ -45,7 +45,7 @@ Key `63 15 <adr>` for a room (adr 1 to 7), `54 09 01` for `PK 1`.
 | 12 | bits 0-3 = tenths ✅; bit 7 = **low battery** ✅ (red in the app; green if 0; no level in %) |
 | 17-32 | room name, ASCII on 16 bytes ✅ |
 | 33 | repeat of the room address |
-| 34-35 | `8a` then a byte common to all connected rooms (`d0`), `d4` for the 2 unreachable ones; meaning ❓ |
+| 34-35 | **last contact with the device** 🟡 (contributor erotel, matches the app's export on his unit): 16 bits big-endian = 5 bits day of month, 5 bits hour, 6 bits minute. `8a6a` = the 17th, 09:42; `8ad0` = the 17th, 11:16. In our captures: `8a` then `d0` for connected rooms, `d4` for the 2 unreachable ones |
 | 36 | **radio link quality**, lower = better 🟡: WC 46 (5/5), Cuisine 59 (3-4/5), Disque 61 (2/5), Miam 63 (2/5), Dressing 69 (1/5). Exact thresholds of the bars ❓ |
 | 4-5 | `v[4]`: flags (bit 0 auto, bit 3 non-priority); `v[5]`: setpoint in half-degrees ✅ |
 
@@ -55,6 +55,24 @@ Firmware 11.19 records are 39 bytes (two more bytes at the end, meaning unknown 
 
 ## Rooms (address → name → program)
 1 Cuisine → 2 · 2 Dressing → 4 · 3 Petite chambre → 4 · 4 Disque → 2 · 5 Lit → 4 · 6 WC → 1 · 7 Miam → 2.
+
+## HD radiator valve head (code `48`) 🟡
+Found by erotel (GitHub issue #2) on a PH-CJ39 with 5 HD heads and one boiler receiver, firmware 11.17 and 11.19. **Read only: nobody has tried writing to a head.** Key `48 06 <adr>`; `8050 0004 48 06 <adr> 00` reads the cache, mode `04` (radio refresh) also works and took about 2 s. It is the same 37-byte record as a room, with these differences:
+
+| Offset | Content |
+|---|---|
+| 8 | bit 1 = the head is requesting heat (seen set on heads open at 100 %, clear at 0, 9 and 30 %) |
+| 10 | **valve opening in %**, not an output bit (checked against the app on 5 heads) |
+
+Program, setpoint, temperature, low battery and name are at the same offsets as for a room. Examples (names replaced), 21.6 °C with setpoint 21.5 and the valve at 9 %, then 18.7 °C with the valve at 100 % and a heat request:
+```
+48060103012b80000000091506802600 00 524f4f4d312020202020202020202020 0182752c
+48060103012b80000200641207802600 00 524f4f4d312020202020202020202020 0183172b
+```
+How a head out of range is marked is unknown ❓.
+
+## USB transport 🟡
+Also from erotel: the unit's USB port is a standard serial device (CDC ACM, `/dev/ttyACM0` on Linux) that answers the same TLV frames. His unit stayed in SERVER mode, so the vendor cloud and the app keep working next to it (the TCP port 4000 needs LOCAL IP mode). About one request in ten got no reply, as over TCP; repeating it was enough. Not implemented in the integration.
 
 ## Programs (`800d`, 22 in total)
 102-byte value: `NN` + 7 days (Monday first) × 6 slots × `(start, temperature)` + 1 flag byte + ASCII name on 16 bytes.
@@ -78,7 +96,7 @@ Entered in the app: 6:30 and 7:10, bytes `33` and `39` (= 8×6+3 and 8×7+1).
 
 ## `PK 1` (the "boiler" output of the PH-BP1-P9)
 While Miam was heating (`v[10] = 01`), the record of `PK 1` did not change and `803f 0001 00` ("element that switched the boiler on"?) answered `0000`. Hypothesis 🟡: rooms are **non-priority** elements (`v[4]` bit 3, `09`/`29`), which do not drive the boiler, hence no change. To be confirmed with a priority element.
-Element `54 09 01`, name `PK 1`, invisible in the app (it is not a room). The on/off state is not identified yet ❓: record `19 26 00 00 00 00 80 00 20 00 2a 00 00` + `01 00 00 ff`.
+Element `54 09 01`, name `PK 1`, invisible in the app (it is not a room). Record `19 26 00 00 00 00 80 00 20 00 2a 00 00` + `01 00 00 ff`. **On/off state** 🟡 (erotel): offset 10, bit 0. It went from `02` to `03` when a priority valve head opened and requested heat, and back to `02` when the heads stopped requesting it. This fits the hypothesis above (non-priority elements do not drive the boiler).
 
 ## Setpoint and mode (capture 3, WC, checked by read-backs)
 Read, in the `8050` record: `v[5]` = **setpoint in half-degrees** (0x26 = 19.0 °C) ✅, `v[4]` = flags: `09` = auto, `0a` = manual ✅ (bit 0 = auto, according to the spec).
