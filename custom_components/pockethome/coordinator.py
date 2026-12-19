@@ -15,7 +15,7 @@ PROGRAM_TTL = 3600  # les noms de programmes changent rarement
 
 
 class PocketHomeCoordinator(DataUpdateCoordinator):
-    """data = {"rooms": {adresse: Room}, "modes": Modes, "programs": {numéro: nom}}"""
+    """data = {"rooms": {adresse: Room}, "heads": {adresse: Head}, "modes": Modes, "programs": {numéro: nom}}"""
 
     def __init__(self, hass: HomeAssistant, client: PocketHomeClient) -> None:
         super().__init__(hass, _LOGGER, name=DOMAIN, update_interval=timedelta(seconds=SCAN_INTERVAL_SECONDS))
@@ -55,11 +55,12 @@ class PocketHomeCoordinator(DataUpdateCoordinator):
         try:
             rooms = await self.client.rooms()
             rooms = await self._radio_rooms(rooms)
+            heads = await self.client.heads()
             modes = await self.client.modes()
-            programs = await self._program_names(rooms)
+            programs = await self._program_names(rooms + heads)
         except (ConnectionError, ValueError) as err:
             raise UpdateFailed(str(err)) from err
-        return {"rooms": {r.address: r for r in rooms}, "modes": modes, "programs": programs}
+        return {"rooms": {r.address: r for r in rooms}, "heads": {h.address: h for h in heads}, "modes": modes, "programs": programs}
 
     async def async_refresh_thermostats(self) -> None:
         """Après un changement de mode : actualisation radio, pièce par pièce (les thermostats sinon n'apprennent le mode qu'à leur prochain contact)."""

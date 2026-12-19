@@ -169,6 +169,71 @@ class ElementList(unittest.TestCase):
         with self.assertRaises(ConnectionError):
             asyncio.run(self.client([(0x54, 1)]).room_addresses())
 
+    def test_heads_only(self):
+        c = self.client([(0x54, 1), (0x48, 2), (0x48, 1)])
+        self.assertEqual(asyncio.run(c.room_addresses()), [])
+        self.assertEqual(asyncio.run(c.head_addresses()), [1, 2])
+
+    def test_rooms_and_heads_are_kept_apart(self):
+        c = self.client([(0x63, 1), (0x48, 1), (0x63, 2)])
+        self.assertEqual(asyncio.run(c.room_addresses()), [1, 2])
+        self.assertEqual(asyncio.run(c.head_addresses()), [1])
+
+
+class Heads(unittest.TestCase):
+    """Real 8050 records of HD valve heads (firmware 11.17), names replaced."""
+
+    IDLE = bytes.fromhex("48060103012b8000000009150680260000" + b"ROOM1".ljust(16).hex() + "0182752c")
+    HEATING = bytes.fromhex("48060103012b8000020064120780260000" + b"ROOM1".ljust(16).hex() + "0183172b")
+
+    def test_idle(self):
+        h = p.parse_head(self.IDLE)
+        self.assertEqual((h.address, h.name, h.program), (1, "ROOM1", 3))
+        self.assertEqual((h.temperature, h.setpoint, h.valve), (21.6, 21.5, 9))
+        self.assertFalse(h.heat_request or h.battery_low)
+        self.assertEqual(h.link, 0x2C)
+
+    def test_requesting_heat(self):
+        h = p.parse_head(self.HEATING)
+        self.assertEqual((h.temperature, h.setpoint, h.valve), (18.7, 21.5, 100))
+        self.assertTrue(h.heat_request)
+
+    def test_longer_record_and_low_battery(self):  # firmware 11.19: two more bytes at the end
+        v = bytearray(self.IDLE + bytes.fromhex("1103"))
+        v[12] |= 0x80
+        h = p.parse_head(bytes(v))
+        self.assertEqual((h.temperature, h.link), (21.6, 0x2C))
+        self.assertTrue(h.battery_low)
+
+    def test_not_a_percentage(self):
+        v = bytearray(self.IDLE)
+        v[10] = 0x80
+        self.assertIsNone(p.parse_head(bytes(v)).valve)
+
+    def test_records_are_not_interchangeable(self):
+        with self.assertRaises(ValueError):
+            p.parse_head(CUISINE)
+        with self.assertRaises(ValueError):
+            p.parse_room(self.IDLE)
+        with self.assertRaises(ValueError):
+            p.parse_head(self.IDLE[:36])
+
+    def test_request_is_a_cache_read_and_checks_the_address(self):
+        c, seen = p.PocketHomeClient("unused"), []
+
+        async def ask(frame, check=None):
+            seen.append(frame.hex())
+            other = bytearray(self.IDLE)
+            other[2] = 7
+            self.assertFalse(check(p.tlv(0x8050, bytes(other))))  # record of another head
+            reply = bytes.fromhex("80504025") + self.IDLE
+            self.assertTrue(check(reply))
+            return reply
+
+        c._ask = ask
+        self.assertEqual(asyncio.run(c.head(1)).valve, 9)
+        self.assertEqual(seen, ["8050000448060100"])  # mode 00: no radio, no battery use
+
 
 if __name__ == "__main__":
     unittest.main()

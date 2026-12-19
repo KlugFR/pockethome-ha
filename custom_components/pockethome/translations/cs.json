@@ -30,11 +30,20 @@
       },
       "energy": {
         "name": "Energie"
+      },
+      "setpoint": {
+        "name": "Nastavená teplota"
+      },
+      "valve": {
+        "name": "Otevření ventilu"
       }
     },
     "binary_sensor": {
       "no_signal": {
         "name": "Ztráta signálu"
+      },
+      "heat_request": {
+        "name": "Žádá o teplo"
       }
     },
     "button": {

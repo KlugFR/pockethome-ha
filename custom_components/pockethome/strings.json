@@ -30,11 +30,20 @@
       },
       "energy": {
         "name": "Energy"
+      },
+      "setpoint": {
+        "name": "Setpoint"
+      },
+      "valve": {
+        "name": "Valve opening"
       }
     },
     "binary_sensor": {
       "no_signal": {
         "name": "Signal lost"
+      },
+      "heat_request": {
+        "name": "Requesting heat"
       }
     },
     "button": {

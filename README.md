@@ -11,6 +11,7 @@ Languages: English, Français, Deutsch, Čeština (entities, services, cards). D
 - **Programs stay in the central unit and the thermostats**: Home Assistant is only a nicer "web version" of the official app. No scheduler runs in HA.
 - Program editor card (fork of [heating-schedule-card](https://github.com/Pandetthe/heating-schedule-card), MIT): 22 programs in a drop-down, 6 slots per day, 10 min grid, day copy/paste, program renaming.
 - Per thermostat: program selector, name in the central unit, radio link quality, "signal lost" alert, radiator power and energy sensors (for statistics).
+- HD radiator valve heads (element code `48`), **read-only**: temperature, setpoint, valve opening, heat request, program, radio link, low battery.
 - Central modes: summer, absence (setpoint imposed on every room), holiday (period + temperature, e.g. frost protection).
 - "Signal lost" blueprint: push notification to the HA mobile app when a thermostat stops answering (usually empty batteries).
 - Ready-made dashboard view.

@@ -11,6 +11,7 @@ from datetime import datetime
 
 PORT = 4000
 ROOM_CODE = 0x63  # 'c'
+HEAD_CODE, HEAD_KIND = 0x48, 0x06  # tête de vanne HD (lecture seule : écriture à peine testée)
 RECORD_LEN = 37
 MAX_ELEMENTS = 64
 REJECTED = bytes.fromhex("37dd4002803d")  # the unit refuses an element range that goes past the end of its list
@@ -63,6 +64,38 @@ def parse_room(v: bytes) -> Room:
         temperature=None if unreachable else temp,
         output_on=bool(s1 & 0x01),
         unreachable=unreachable,
+        battery_low=bool(s3 & 0x80),
+        link=v[36],
+    )
+
+
+@dataclass
+class Head:
+    """Tête de vanne HD. Même fiche qu'une pièce, sauf les octets 8 et 10."""
+
+    address: int
+    name: str
+    program: int
+    setpoint: float | None
+    temperature: float
+    valve: int | None  # ouverture en %, None si la valeur n'est pas un pourcentage
+    heat_request: bool
+    battery_low: bool
+    link: int  # qualité du lien : plus bas = meilleur
+
+
+def parse_head(v: bytes) -> Head:
+    if len(v) < RECORD_LEN or v[0] != HEAD_CODE:
+        raise ValueError("invalid valve head record")
+    t, s3 = v[11], v[12]
+    return Head(
+        address=v[2],
+        name=v[17:33].decode("latin1").strip(" \0"),
+        program=v[3],
+        setpoint=v[5] / 2 if v[5] else None,
+        temperature=((t & 0x7F) + (s3 & 0x0F) / 10) * (-1 if t & 0x80 else 1),
+        valve=v[10] if v[10] <= 100 else None,
+        heat_request=bool(v[8] & 0x02),
         battery_low=bool(s3 & 0x80),
         link=v[36],
     )
@@ -183,7 +216,7 @@ class PocketHomeClient:
     def __init__(self, host: str, port: int = PORT) -> None:
         self.host, self.port = host, port
         self._lock = asyncio.Lock()
-        self._addresses: list[int] = []  # liste des pièces : stable, lue une fois (la centrale répond parfois à côté)
+        self._elements: list[tuple[int, int]] = []  # liste (code, adresse) : stable, lue une fois (la centrale répond parfois à côté)
         self._last_setpoint: dict[int, float] = {}  # pour rallumer une pièce éteinte (consigne lue = 0)
 
     async def _ask(self, frame: bytes, check=None) -> bytes:
@@ -208,9 +241,9 @@ class PocketHomeClient:
         """Nom de la centrale (ex. PHWIFI_000481)."""
         return tlv_value(await self._ask(tlv(0x378C))).decode("latin1")
 
-    async def room_addresses(self) -> list[int]:
-        if self._addresses:
-            return self._addresses
+    async def elements(self) -> list[tuple[int, int]]:
+        if self._elements:
+            return self._elements
         # 803d takes (first index, last index), inclusive, over ALL elements (receivers included), and rejects
         # the whole request when the last index is past the end. So read one element at a time until rejected.
         elements: list[tuple[int, int]] = []
@@ -220,11 +253,25 @@ class PocketHomeClient:
                 break
             code, address = tlv_value(data)
             elements.append((code, address))
-        found = sorted(a for c, a in elements if c == ROOM_CODE)
-        if not found:
+        if not any(c in (ROOM_CODE, HEAD_CODE) for c, _ in elements):
             raise ConnectionError("room list empty or invalid")
-        self._addresses = found
-        return found
+        self._elements = elements
+        return elements
+
+    async def room_addresses(self) -> list[int]:
+        return sorted(a for c, a in await self.elements() if c == ROOM_CODE)
+
+    async def head_addresses(self) -> list[int]:
+        return sorted(a for c, a in await self.elements() if c == HEAD_CODE)
+
+    async def head(self, address: int) -> Head:
+        """Fiche d'une tête HD en mode 00 (cache de la centrale, jamais de radio)."""
+        key = bytes([HEAD_CODE, HEAD_KIND, address, 0])
+        ok = lambda d: tlv_value(d)[:3] == key[:3] and len(tlv_value(d)) >= RECORD_LEN
+        return parse_head(tlv_value(await self._ask(tlv(0x8050, key), ok)))
+
+    async def heads(self) -> list[Head]:
+        return [await self.head(a) for a in await self.head_addresses()]
 
     async def _room_raw(self, address: int) -> bytes:
         """Fiche brute en mode 00 (jamais de radio). La réponse doit porter l'adresse demandée."""

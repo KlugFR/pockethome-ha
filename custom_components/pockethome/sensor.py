@@ -3,16 +3,21 @@ from __future__ import annotations
 import time
 
 from homeassistant.components.sensor import RestoreSensor, SensorDeviceClass, SensorEntity, SensorStateClass
-from homeassistant.const import EntityCategory, UnitOfEnergy, UnitOfPower
+from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfEnergy, UnitOfPower, UnitOfTemperature
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .entity import room_device_info
+from .entity import HeadEntity, room_device_info
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
     coordinator = hass.data["pockethome"][entry.entry_id]
     async_add_entities(
         cls(coordinator, entry, a) for a in coordinator.data["rooms"] for cls in (ProgramSensor, LinkSensor, PowerSensor, EnergySensor)
+    )
+    async_add_entities(
+        cls(coordinator, entry, a)
+        for a in coordinator.data["heads"]
+        for cls in (HeadTemperature, HeadSetpoint, HeadValve, HeadProgram, HeadLink)
     )
 
 
@@ -110,3 +115,57 @@ class EnergySensor(_RoomSensor, RestoreSensor):
     @property
     def native_value(self):
         return round(self._kwh, 4)
+
+
+class HeadTemperature(HeadEntity, SensorEntity):
+    key = "temperature"
+    _attr_device_class = SensorDeviceClass.TEMPERATURE
+    _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    @property
+    def native_value(self):
+        return self._head.temperature
+
+
+class HeadSetpoint(HeadEntity, SensorEntity):
+    key = "setpoint"
+    _attr_translation_key = "setpoint"
+    _attr_device_class = SensorDeviceClass.TEMPERATURE
+    _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
+
+    @property
+    def native_value(self):
+        return self._head.setpoint
+
+
+class HeadValve(HeadEntity, SensorEntity):
+    key = "valve"
+    _attr_translation_key = "valve"
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    @property
+    def native_value(self):
+        return self._head.valve
+
+
+class HeadProgram(HeadEntity, SensorEntity):
+    key = "program"
+    _attr_translation_key = "program"
+
+    @property
+    def native_value(self):
+        n = self._head.program
+        return self.coordinator.data["programs"].get(n, str(n))
+
+
+class HeadLink(HeadEntity, SensorEntity):
+    key = "link"
+    _attr_translation_key = "link"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    @property
+    def native_value(self):
+        return self._head.link
