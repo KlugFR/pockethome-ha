@@ -73,6 +73,9 @@
     "select": {
       "program": {
         "name": "Program"
+      },
+      "all_heads_program": {
+        "name": "Program (všechny hlavice)"
       }
     },
     "switch": {

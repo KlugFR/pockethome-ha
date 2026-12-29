@@ -11,7 +11,7 @@ from datetime import datetime
 
 PORT = 4000
 ROOM_CODE = 0x63  # 'c'
-HEAD_CODE, HEAD_KIND = 0x48, 0x06  # tête de vanne HD (lecture seule : écriture à peine testée)
+HEAD_CODE, HEAD_KIND = 0x48, 0x06  # tête de vanne HD
 RECORD_LEN = 37
 MAX_ELEMENTS = 64
 REJECTED = bytes.fromhex("37dd4002803d")  # the unit refuses an element range that goes past the end of its list
@@ -105,6 +105,22 @@ def build_write(v: bytes, *, setpoint: float, auto: bool, off: bool, program: in
     """Valeur d'une écriture 0050 (30 octets), refaite depuis la fiche lue `v`."""
     return (
         bytes([ROOM_CODE, 0x15, v[2], 0x01, v[3] if program is None else program, 0x02 if auto else 0x00, round(setpoint * 2), 0, 0, 0x02 if off else 0, 0, 0])
+        + (v[17:33] if name is None else name.encode("latin1").ljust(16, b" "))
+        + bytes([v[33], v[14]])
+    )
+
+
+def build_head_write(v: bytes, *, program: int | None = None, setpoint: float | None = None, name: str | None = None) -> bytes:
+    """Valeur d'une écriture 0050 d'une tête HD (30 octets), refaite depuis la fiche lue `v`.
+
+    Même disposition que `build_write`, mais préfixe `48 06` (tête, pas pièce) et octet de mode
+    toujours `02` : la tête n'a pas de drapeau éteint. Vérifié sur firmware 11.17 (changement de
+    programme et de consigne relus octet par octet, seul l'octet voulu et l'horodatage changent).
+    """
+    if len(v) < RECORD_LEN or v[0] != HEAD_CODE:
+        raise ValueError("invalid valve head record")
+    return (
+        bytes([HEAD_CODE, HEAD_KIND, v[2], 0x01, v[3] if program is None else program, 0x02, v[5] if setpoint is None else round(setpoint * 2), 0, 0, 0, 0, 0])
         + (v[17:33] if name is None else name.encode("latin1").ljust(16, b" "))
         + bytes([v[33], v[14]])
     )
@@ -264,14 +280,37 @@ class PocketHomeClient:
     async def head_addresses(self) -> list[int]:
         return sorted(a for c, a in await self.elements() if c == HEAD_CODE)
 
-    async def head(self, address: int) -> Head:
-        """Fiche d'une tête HD en mode 00 (cache de la centrale, jamais de radio)."""
+    async def _head_raw(self, address: int) -> bytes:
+        """Fiche brute d'une tête HD en mode 00 (cache de la centrale, jamais de radio)."""
         key = bytes([HEAD_CODE, HEAD_KIND, address, 0])
         ok = lambda d: tlv_value(d)[:3] == key[:3] and len(tlv_value(d)) >= RECORD_LEN
-        return parse_head(tlv_value(await self._ask(tlv(0x8050, key), ok)))
+        return tlv_value(await self._ask(tlv(0x8050, key), ok))
+
+    async def head(self, address: int) -> Head:
+        return parse_head(await self._head_raw(address))
 
     async def heads(self) -> list[Head]:
         return [await self.head(a) for a in await self.head_addresses()]
+
+    async def set_head(self, address: int, *, program: int | None = None, setpoint: float | None = None, name: str | None = None) -> Head:
+        """Écrit le programme (et/ou la consigne, le nom) d'une tête HD, puis relit pour vérifier."""
+        if program is not None and not 1 <= program <= 22:
+            raise ValueError("program number must be 1 to 22")
+        if setpoint is not None and not MIN_SETPOINT <= setpoint <= MAX_SETPOINT:
+            raise ValueError(f"setpoint out of range ({MIN_SETPOINT}-{MAX_SETPOINT} °C)")
+        if name is not None:
+            name = name.strip()
+            if not 1 <= len(name) <= 16:
+                raise ValueError("name must be 1 to 16 characters")
+            name.encode("latin1")  # UnicodeEncodeError (ValueError) si hors jeu de caractères
+        v = await self._head_raw(address)
+        key = bytes([HEAD_CODE, HEAD_KIND, address])
+        await self._ask(tlv(0x0050, build_head_write(v, program=program, setpoint=setpoint, name=name)), lambda d: tlv_value(d)[:3] == key)
+        await asyncio.sleep(1)
+        new = await self.head(address)
+        if (program is not None and new.program != program) or (setpoint is not None and new.setpoint != setpoint) or (name is not None and new.name != name):
+            raise ConnectionError(f"write not confirmed by the read-back: {new}")
+        return new
 
     async def _room_raw(self, address: int) -> bytes:
         """Fiche brute en mode 00 (jamais de radio). La réponse doit porter l'adresse demandée."""

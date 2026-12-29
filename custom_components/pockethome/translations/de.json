@@ -73,6 +73,9 @@
     "select": {
       "program": {
         "name": "Programm"
+      },
+      "all_heads_program": {
+        "name": "Programm (alle Köpfe)"
       }
     },
     "switch": {

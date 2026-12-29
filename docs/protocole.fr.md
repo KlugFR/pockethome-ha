@@ -57,7 +57,7 @@ Firmware 11.19 : fiche de 39 octets (deux octets de plus à la fin, sens inconnu
 1 Cuisine → 2 · 2 Dressing → 4 · 3 Petite chambre → 4 · 4 Disque → 2 · 5 Lit → 4 · 6 WC → 1 · 7 Miam → 2.
 
 ## Tête de vanne HD (code `48`) 🟡
-Trouvée par erotel (issue GitHub #2) sur une PH-CJ39 avec 5 têtes HD et un récepteur chaudière, firmwares 11.17 et 11.19. **Lecture seule : personne n'a essayé d'écrire sur une tête.** Clé `48 06 <adr>` ; `8050 0004 48 06 <adr> 00` lit le cache, le mode `04` (actualisation radio) fonctionne aussi et a pris environ 2 s. C'est la même fiche de 37 octets qu'une pièce, sauf :
+Trouvée par erotel (issue GitHub #2) sur une PH-CJ39 avec 5 têtes HD et un récepteur chaudière, firmwares 11.17 et 11.19. L'écriture du programme (et de la consigne) est désormais implémentée et vérifiée sur 11.17 (voir plus bas). Clé `48 06 <adr>` ; `8050 0004 48 06 <adr> 00` lit le cache, le mode `04` (actualisation radio) fonctionne aussi et a pris environ 2 s. C'est la même fiche de 37 octets qu'une pièce, sauf :
 
 | Offset | Contenu |
 |---|---|
@@ -70,6 +70,8 @@ Programme, consigne, température, batterie faible et nom sont aux mêmes offset
 48060103012b80000200641207802600 00 524f4f4d312020202020202020202020 0183172b
 ```
 Comment une tête hors portée est signalée : inconnu ❓.
+
+Écriture `0050` (comme une pièce, mais clé `48 06 <adr>` et octet de mode toujours `02`, la tête n'ayant pas de drapeau éteint) : `48 06 <adr> | 01 | programme | 02 | consigne×2 | 00 00 00 00 00 | nom(16) | v[33] v[14]`. Vérifié sur firmware 11.17 (changement de programme et de consigne, relus octet par octet : seul l'octet voulu et l'horodatage de contact changent, réversible). L'intégration n'expose que le choix du programme ; non vérifié en 11.19.
 
 ## Transport USB 🟡
 Toujours d'erotel : le port USB de la centrale est un périphérique série standard (CDC ACM, `/dev/ttyACM0` sous Linux) qui répond aux mêmes trames TLV. Sa centrale est restée en mode SERVER, donc le cloud du fabricant et l'app continuent de marcher à côté (le port TCP 4000 demande le mode LOCAL IP). Environ une requête sur dix reste sans réponse, comme en TCP ; la répéter suffit. Non implémenté dans l'intégration.
