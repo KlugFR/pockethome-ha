@@ -57,7 +57,7 @@ Firmware 11.19 records are 39 bytes (two more bytes at the end, meaning unknown 
 1 Cuisine → 2 · 2 Dressing → 4 · 3 Petite chambre → 4 · 4 Disque → 2 · 5 Lit → 4 · 6 WC → 1 · 7 Miam → 2.
 
 ## HD radiator valve head (code `48`) 🟡
-Found by erotel (GitHub issue #2) on a PH-CJ39 with 5 HD heads and one boiler receiver, firmware 11.17 and 11.19. **Read only: nobody has tried writing to a head.** Key `48 06 <adr>`; `8050 0004 48 06 <adr> 00` reads the cache, mode `04` (radio refresh) also works and took about 2 s. It is the same 37-byte record as a room, with these differences:
+Found by erotel (GitHub issue #2) on a PH-CJ39 with 5 HD heads and one boiler receiver, firmware 11.17 and 11.19. Writing the program (and setpoint) is now implemented and verified on 11.17 (see below). Key `48 06 <adr>`; `8050 0004 48 06 <adr> 00` reads the cache, mode `04` (radio refresh) also works and took about 2 s. It is the same 37-byte record as a room, with these differences:
 
 | Offset | Content |
 |---|---|
@@ -70,6 +70,8 @@ Program, setpoint, temperature, low battery and name are at the same offsets as 
 48060103012b80000200641207802600 00 524f4f4d312020202020202020202020 0183172b
 ```
 How a head out of range is marked is unknown ❓.
+
+Write `0050` (like a room, but key `48 06 <adr>` and the mode byte always `02`, as a head has no "off" flag): `48 06 <adr> | 01 | program | 02 | setpoint×2 | 00 00 00 00 00 | name(16) | v[33] v[14]`. Verified on firmware 11.17 (program and setpoint changes, read back byte by byte: only the intended byte and the contact timestamp change, reversible). The integration only exposes the program choice; not verified on 11.19.
 
 ## USB transport 🟡
 Also from erotel: the unit's USB port is a standard serial device (CDC ACM, `/dev/ttyACM0` on Linux) that answers the same TLV frames. His unit stayed in SERVER mode, so the vendor cloud and the app keep working next to it (the TCP port 4000 needs LOCAL IP mode). About one request in ten got no reply, as over TCP; repeating it was enough. Not implemented in the integration.
