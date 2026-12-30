@@ -234,6 +234,30 @@ class Heads(unittest.TestCase):
         self.assertEqual(asyncio.run(c.head(1)).valve, 9)
         self.assertEqual(seen, ["8050000448060100"])  # mode 00: no radio, no battery use
 
+    def test_heads_skips_an_unreadable_head(self):
+        # Une HD23 dont l'icône a été changée dans l'appli PH répond avec un type que la centrale ne
+        # renvoie pas en 8050 : elle est ignorée, les autres têtes restent (pas d'échec global du relevé).
+        elements = [(0x48, 1), (0x48, 2)]
+        c = p.PocketHomeClient("unused")
+
+        async def ask(frame, check=None):
+            if frame[:2] == b"\x80\x3d":  # liste des éléments, un index à la fois
+                first, last = frame[4], frame[5]
+                if last >= len(elements):
+                    return p.REJECTED
+                body = b"".join(bytes(e) for e in elements[first : last + 1])
+                return bytes.fromhex("803d") + (0x4000 | len(body)).to_bytes(2, "big") + body
+            if frame[:2] == b"\x80\x50":  # lecture 8050 d'une tête
+                if frame[6] == 2:  # la tête à l'adresse 2 (HD23) : aucune fiche exploitable
+                    raise ConnectionError("no valid reply from the central unit")
+                v = bytearray(self.IDLE)
+                v[2] = frame[6]
+                return bytes.fromhex("80504025") + bytes(v)
+            raise AssertionError(frame[:2].hex())
+
+        c._ask = ask
+        self.assertEqual([h.address for h in asyncio.run(c.heads())], [1])
+
 
 if __name__ == "__main__":
     unittest.main()
