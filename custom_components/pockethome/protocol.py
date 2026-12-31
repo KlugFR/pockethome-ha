@@ -5,9 +5,12 @@ Lecture seule pour l'instant. Voir pockethome_protocole.md pour le format.
 from __future__ import annotations
 
 import asyncio
+import logging
 import struct
 from dataclasses import dataclass
 from datetime import datetime
+
+_LOGGER = logging.getLogger(__name__)
 
 PORT = 4000
 ROOM_CODE = 0x63  # 'c'
@@ -290,7 +293,14 @@ class PocketHomeClient:
         return parse_head(await self._head_raw(address))
 
     async def heads(self) -> list[Head]:
-        return [await self.head(a) for a in await self.head_addresses()]
+        """Toutes les têtes lisibles ; une tête illisible (type inconnu, p. ex. une HD23 dont l'icône a été changée dans l'appli PH, ce qui modifie son type) est ignorée avec un avertissement plutôt que de faire échouer tout le relevé."""
+        out: list[Head] = []
+        for address in await self.head_addresses():
+            try:
+                out.append(await self.head(address))
+            except (ConnectionError, ValueError) as err:
+                _LOGGER.warning("tête à l'adresse %s illisible, ignorée : %s", address, err)
+        return out
 
     async def set_head(self, address: int, *, program: int | None = None, setpoint: float | None = None, name: str | None = None) -> Head:
         """Écrit le programme (et/ou la consigne, le nom) d'une tête HD, puis relit pour vérifier."""
