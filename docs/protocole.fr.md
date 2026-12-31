@@ -71,7 +71,9 @@ Programme, consigne, température, batterie faible et nom sont aux mêmes offset
 ```
 Comment une tête hors portée est signalée : inconnu ❓.
 
-Écriture `0050` (comme une pièce, mais clé `48 06 <adr>` et octet de mode toujours `02`, la tête n'ayant pas de drapeau éteint) : `48 06 <adr> | 01 | programme | 02 | consigne×2 | 00 00 00 00 00 | nom(16) | v[33] v[14]`. Vérifié sur firmware 11.17 (changement de programme et de consigne, relus octet par octet : seul l'octet voulu et l'horodatage de contact changent, réversible). L'intégration n'expose que le choix du programme ; non vérifié en 11.19.
+Écriture `0050` (comme une pièce, mais clé `48 06 <adr>` et octet de mode toujours `02`, la tête n'ayant pas de drapeau éteint) : `48 06 <adr> | 01 | programme | 02 | consigne×2 | 00 00 00 00 00 | nom(16) | v[33] v[14]`. Vérifié sur firmware 11.17 (changement de programme et de consigne, relus octet par octet : seul l'octet voulu et l'horodatage de contact changent, réversible).
+
+Sur firmware 11.19, un simple changement de programme est bien enregistré dans la centrale, mais la tête garde l'ancienne consigne jusqu'à la prochaine plage (signalé dans l'issue #5, confirmé en USB : l'octet de programme change tout de suite, l'octet de consigne traîne). L'appli PH l'évite en écrivant aussi la consigne que le nouveau programme impose à l'instant présent. Changer le programme d'une tête lit donc ce programme (`800d`), calcule la plage active maintenant et écrit cette consigne avec le programme — sauf si l'appelant fournit une consigne explicite. Si le programme est illisible, le programme est quand même écrit et la consigne laissée inchangée (ancien comportement).
 
 ## Transport USB 🟡
 Toujours d'erotel : le port USB de la centrale est un périphérique série standard (CDC ACM, `/dev/ttyACM0` sous Linux) qui répond aux mêmes trames TLV. Sa centrale est restée en mode SERVER, donc le cloud du fabricant et l'app continuent de marcher à côté (le port TCP 4000 demande le mode LOCAL IP). Environ une requête sur dix reste sans réponse, comme en TCP ; la répéter suffit. Non implémenté dans l'intégration.
