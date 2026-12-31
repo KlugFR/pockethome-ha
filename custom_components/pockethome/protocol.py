@@ -180,6 +180,24 @@ def parse_program(v: bytes) -> Program:
     return Program(v[0], v[-16:].decode("latin1").strip(), days)
 
 
+def program_setpoint(program: Program, when: datetime) -> float:
+    """Consigne imposée par `program` à l'instant `when` (lundi = jour 0, comme Program.days).
+
+    Le thermostat suit la dernière plage déjà commencée ; avant la toute première plage de la
+    semaine, on reprend la dernière plage de la semaine (le programme boucle)."""
+    minute = when.weekday() * 1440 + when.hour * 60 + when.minute
+    slots: list[tuple[int, float]] = []
+    for day, day_slots in enumerate(program.days):
+        for start, temp in day_slots:
+            h, m = start.split(":")
+            slots.append((day * 1440 + int(h) * 60 + int(m), temp))
+    if not slots:
+        raise ValueError("empty program")
+    slots.sort()
+    active = [temp for start, temp in slots if start <= minute]
+    return active[-1] if active else slots[-1][1]
+
+
 def build_program(number: int, name: str, days: list[list[tuple[str, float]]], flag: int = 0) -> bytes:
     """Valeur d'un programme (102 octets). `days` : 7 jours de 1 à 6 plages (début "HH:MM", °C)."""
     if len(days) != 7:
@@ -314,6 +332,15 @@ class PocketHomeClient:
                 raise ValueError("name must be 1 to 16 characters")
             name.encode("latin1")  # UnicodeEncodeError (ValueError) si hors jeu de caractères
         v = await self._head_raw(address)
+        if program is not None and setpoint is None:
+            # Variante (a) : changer de programme pousse aussi la consigne que ce programme impose
+            # maintenant (comme l'appli PH). Sinon la centrale garde l'ancienne consigne dans la fiche
+            # et la tête ne suit le nouveau programme qu'à la prochaine plage (bug signalé sur 11.19).
+            # Programme illisible : on écrit quand même, consigne inchangée (ancien comportement).
+            try:
+                setpoint = program_setpoint(await self.program(program), datetime.now())
+            except (ConnectionError, ValueError) as err:
+                _LOGGER.warning("programme %s illisible, consigne de la tête %s inchangée : %s", program, address, err)
         key = bytes([HEAD_CODE, HEAD_KIND, address])
         await self._ask(tlv(0x0050, build_head_write(v, program=program, setpoint=setpoint, name=name)), lambda d: tlv_value(d)[:3] == key)
         await asyncio.sleep(1)

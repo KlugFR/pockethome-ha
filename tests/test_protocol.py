@@ -121,6 +121,27 @@ class Programs(unittest.TestCase):
         self.assertEqual(prog.days[2], [])
 
 
+class ProgramSetpoint(unittest.TestCase):
+    def test_picks_the_last_started_slot(self):
+        days = [[("00:00", 17.0), ("06:00", 21.0), ("22:00", 18.0)]] * 7
+        prog = p.Program(3, "P", days)
+        self.assertEqual(p.program_setpoint(prog, datetime(2026, 12, 29, 7, 30)), 21.0)  # après 06:00
+        self.assertEqual(p.program_setpoint(prog, datetime(2026, 12, 29, 5, 0)), 17.0)  # avant 06:00
+        self.assertEqual(p.program_setpoint(prog, datetime(2026, 12, 29, 23, 0)), 18.0)  # après 22:00
+
+    def test_wraps_to_the_last_slot_of_the_week(self):
+        # lundi ne commence qu'à 06:00 ; avant, on reprend la dernière plage de dimanche (15°)
+        days = [[("06:00", 20.0)]] * 6 + [[("07:00", 19.0), ("21:00", 15.0)]]
+        prog = p.Program(4, "P", days)
+        monday_early = datetime(2026, 12, 28, 5, 0)  # 2026-12-28 = lundi
+        self.assertEqual(monday_early.weekday(), 0)
+        self.assertEqual(p.program_setpoint(prog, monday_early), 15.0)
+
+    def test_flat_program_is_constant(self):
+        prog = p.Program(2, "P2", [[("00:00", 20.0)]] * 7)
+        self.assertEqual(p.program_setpoint(prog, datetime(2026, 12, 31, 12, 20)), 20.0)
+
+
 class Modes(unittest.TestCase):
     def test_modes(self):
         period = bytes.fromhex("1a0b130a001a0c130c000e")
@@ -314,19 +335,26 @@ class HeadWrite(unittest.TestCase):
         with self.assertRaises(ValueError):
             p.build_head_write(CUISINE, program=2)
 
-    def test_set_head_writes_the_program_and_verifies(self):
-        c, seen, state = p.PocketHomeClient("unused"), [], {"program": 3}
+    def test_set_head_writes_the_program_and_its_setpoint(self):
+        # Changer de programme lit le programme et pousse aussi sa consigne courante (ici plat à 20°,
+        # donc indépendant de l'heure) comme l'appli PH, puis relit pour vérifier programme ET consigne.
+        c, seen, state = p.PocketHomeClient("unused"), [], {"program": 3, "setpoint": self.IDLE[5]}
+        flat = p.build_program(5, "P5", [[("00:00", 20.0)]] * 7)
 
         async def ask(frame, check=None):
             seen.append(frame)
-            if frame[:2] == b"\x80\x50":  # lecture cache
+            if frame[:2] == b"\x80\x0d":  # lecture du programme pour en tirer la consigne courante
+                self.assertEqual(p.tlv_value(frame), bytes([5]))
+                reply = p.tlv(0x800D, flat)
+            elif frame[:2] == b"\x80\x50":  # lecture cache de la tête
                 v = bytearray(self.IDLE)
-                v[3] = state["program"]
+                v[3], v[5] = state["program"], state["setpoint"]
                 reply = bytes.fromhex("80504025") + bytes(v)
             elif frame[:2] == b"\x00\x50":  # écriture : la centrale renvoie la fiche mise à jour
-                state["program"] = p.tlv_value(frame)[4]
+                val = p.tlv_value(frame)
+                state["program"], state["setpoint"] = val[4], val[6]
                 v = bytearray(self.IDLE)
-                v[3] = state["program"]
+                v[3], v[5] = state["program"], state["setpoint"]
                 reply = bytes.fromhex("80504025") + bytes(v)
             else:
                 raise AssertionError(frame[:2].hex())
@@ -343,10 +371,41 @@ class HeadWrite(unittest.TestCase):
             new = asyncio.run(c.set_head(1, program=5))
         finally:
             p.asyncio.sleep = old_sleep
-        self.assertEqual(new.program, 5)
-        self.assertEqual(seen[0].hex(), "8050000448060100")  # lecture mode 00 d'abord
-        self.assertEqual(seen[1][:4].hex(), "0050001e")  # puis écriture de 30 octets
-        self.assertEqual(p.tlv_value(seen[1])[:3].hex(), "480601")  # tête, adresse 1
+        self.assertEqual((new.program, new.setpoint), (5, 20.0))
+        self.assertEqual(seen[0].hex(), "8050000448060100")  # lecture mode 00 de la tête d'abord
+        self.assertEqual(seen[1][:2].hex(), "800d")  # puis lecture du programme
+        write = next(f for f in seen if f[:2] == b"\x00\x50")
+        self.assertEqual(write[:4].hex(), "0050001e")  # écriture de 30 octets
+        self.assertEqual(p.tlv_value(write)[4], 5)  # programme écrit
+        self.assertEqual(p.tlv_value(write)[6], 40)  # consigne 20.0 (= 40/2) tirée du programme
+
+    def test_set_head_keeps_the_setpoint_when_given_explicitly(self):
+        # Une consigne explicite n'est pas écrasée par le programme (et aucune lecture 800d n'a lieu).
+        c, seen, state = p.PocketHomeClient("unused"), [], {"program": self.IDLE[3], "setpoint": self.IDLE[5]}
+
+        async def ask(frame, check=None):
+            seen.append(frame)
+            if frame[:2] == b"\x80\x0d":
+                raise AssertionError("ne doit pas lire le programme quand la consigne est donnée")
+            if frame[:2] == b"\x00\x50":
+                val = p.tlv_value(frame)
+                state["program"], state["setpoint"] = val[4], val[6]
+            v = bytearray(self.IDLE)
+            v[3], v[5] = state["program"], state["setpoint"]
+            return bytes.fromhex("80504025") + bytes(v)
+
+        async def no_sleep(*a, **k):
+            return
+
+        c._ask = ask
+        old_sleep = p.asyncio.sleep
+        p.asyncio.sleep = no_sleep
+        try:
+            new = asyncio.run(c.set_head(1, program=5, setpoint=19.0))
+        finally:
+            p.asyncio.sleep = old_sleep
+        self.assertEqual((new.program, new.setpoint), (5, 19.0))
+        self.assertNotIn(b"\x80\x0d", [f[:2] for f in seen])
 
     def test_set_head_rejects_bad_program(self):
         with self.assertRaises(ValueError):

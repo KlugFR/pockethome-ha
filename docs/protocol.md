@@ -71,7 +71,9 @@ Program, setpoint, temperature, low battery and name are at the same offsets as 
 ```
 How a head out of range is marked is unknown ❓.
 
-Write `0050` (like a room, but key `48 06 <adr>` and the mode byte always `02`, as a head has no "off" flag): `48 06 <adr> | 01 | program | 02 | setpoint×2 | 00 00 00 00 00 | name(16) | v[33] v[14]`. Verified on firmware 11.17 (program and setpoint changes, read back byte by byte: only the intended byte and the contact timestamp change, reversible). The integration only exposes the program choice; not verified on 11.19.
+Write `0050` (like a room, but key `48 06 <adr>` and the mode byte always `02`, as a head has no "off" flag): `48 06 <adr> | 01 | program | 02 | setpoint×2 | 00 00 00 00 00 | name(16) | v[33] v[14]`. Verified on firmware 11.17 (program and setpoint changes, read back byte by byte: only the intended byte and the contact timestamp change, reversible).
+
+On firmware 11.19 a bare program change is stored in the central but the head keeps the old setpoint until the next schedule step (reported in issue #5, confirmed over USB: the program byte updates at once, the setpoint byte lags). The PH app avoids this by also writing the setpoint the new program dictates for the current time. So changing a head's program now reads that program (`800d`), computes the slot active now, and writes that setpoint together with the program — unless the caller gives an explicit setpoint. If the program cannot be read, the program is still written and the setpoint left unchanged (old behaviour).
 
 ## USB transport 🟡
 Also from erotel: the unit's USB port is a standard serial device (CDC ACM, `/dev/ttyACM0` on Linux) that answers the same TLV frames. His unit stayed in SERVER mode, so the vendor cloud and the app keep working next to it (the TCP port 4000 needs LOCAL IP mode). About one request in ten got no reply, as over TCP; repeating it was enough. Not implemented in the integration.
