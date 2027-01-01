@@ -71,6 +71,8 @@ Program, setpoint, temperature, low battery and name are at the same offsets as 
 ```
 How a head out of range is marked is unknown ❓.
 
+Byte 1 is the "kind" (`06` for the HD heads seen so far). Changing an HD23's icon in the PH app seems to change this byte, so the record no longer matches the `48 06` read and the integration can't identify the head. Such a head is skipped (it drops off the list) and its raw record is logged, kind byte included, so the new type can be added later (issue #5) ❓.
+
 Write `0050` (like a room, but key `48 06 <adr>` and the mode byte always `02`, as a head has no "off" flag): `48 06 <adr> | 01 | program | 02 | setpoint×2 | 00 00 00 00 00 | name(16) | v[33] v[14]`. Verified on firmware 11.17 (program and setpoint changes, read back byte by byte: only the intended byte and the contact timestamp change, reversible).
 
 On firmware 11.19 a bare program change is stored in the central but the head keeps the old setpoint until the next schedule step (reported in issue #5, confirmed over USB: the program byte updates at once, the setpoint byte lags). The PH app avoids this by also writing the setpoint the new program dictates for the current time. So changing a head's program now reads that program (`800d`), computes the slot active now, and writes that setpoint together with the program — unless the caller gives an explicit setpoint. If the program cannot be read, the program is still written and the setpoint left unchanged (old behaviour).

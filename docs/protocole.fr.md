@@ -71,6 +71,8 @@ Programme, consigne, température, batterie faible et nom sont aux mêmes offset
 ```
 Comment une tête hors portée est signalée : inconnu ❓.
 
+L'octet 1 est le « genre » (`06` pour les têtes HD vues jusqu'ici). Changer l'icône d'une HD23 dans l'app semble modifier cet octet : la fiche ne correspond plus à la lecture `48 06` et l'intégration ne reconnaît plus la tête. Une telle tête est ignorée (elle disparaît de la liste) et sa fiche brute est journalisée, octet de genre compris, pour pouvoir ajouter ce type plus tard (issue #5) ❓.
+
 Écriture `0050` (comme une pièce, mais clé `48 06 <adr>` et octet de mode toujours `02`, la tête n'ayant pas de drapeau éteint) : `48 06 <adr> | 01 | programme | 02 | consigne×2 | 00 00 00 00 00 | nom(16) | v[33] v[14]`. Vérifié sur firmware 11.17 (changement de programme et de consigne, relus octet par octet : seul l'octet voulu et l'horodatage de contact changent, réversible).
 
 Sur firmware 11.19, un simple changement de programme est bien enregistré dans la centrale, mais la tête garde l'ancienne consigne jusqu'à la prochaine plage (signalé dans l'issue #5, confirmé en USB : l'octet de programme change tout de suite, l'octet de consigne traîne). L'appli PH l'évite en écrivant aussi la consigne que le nouveau programme impose à l'instant présent. Changer le programme d'une tête lit donc ce programme (`800d`), calcule la plage active maintenant et écrit cette consigne avec le programme — sauf si l'appelant fournit une consigne explicite. Si le programme est illisible, le programme est quand même écrit et la consigne laissée inchangée (ancien comportement).

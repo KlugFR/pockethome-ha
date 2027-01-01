@@ -302,13 +302,22 @@ class PocketHomeClient:
         return sorted(a for c, a in await self.elements() if c == HEAD_CODE)
 
     async def _head_raw(self, address: int) -> bytes:
-        """Fiche brute d'une tête HD en mode 00 (cache de la centrale, jamais de radio)."""
+        """Fiche brute d'une tête HD en mode 00 (cache de la centrale, jamais de radio).
+
+        On accepte n'importe quel « genre » (octet 1) à la bonne adresse, pas seulement `06` :
+        une HD23 dont l'icône a été changée dans l'app renvoie un autre genre, et on veut voir
+        ses octets (via head()) plutôt que de la rejeter en silence comme « pas de réponse »."""
         key = bytes([HEAD_CODE, HEAD_KIND, address, 0])
-        ok = lambda d: tlv_value(d)[:3] == key[:3] and len(tlv_value(d)) >= RECORD_LEN
+        ok = lambda d: len(tlv_value(d)) >= RECORD_LEN and tlv_value(d)[0] == HEAD_CODE and tlv_value(d)[2] == address
         return tlv_value(await self._ask(tlv(0x8050, key), ok))
 
     async def head(self, address: int) -> Head:
-        return parse_head(await self._head_raw(address))
+        raw = await self._head_raw(address)
+        if raw[1] != HEAD_KIND:
+            # Genre inattendu (p. ex. HD23 après changement d'icône) : on journalise la fiche brute
+            # pour pouvoir ajouter ce type, au lieu de deviner sa disposition.
+            raise ValueError(f"unexpected head kind 0x{raw[1]:02x} at address {address}: {raw.hex()}")
+        return parse_head(raw)
 
     async def heads(self) -> list[Head]:
         """Toutes les têtes lisibles ; une tête illisible (type inconnu, p. ex. une HD23 dont l'icône a été changée dans l'appli PH, ce qui modifie son type) est ignorée avec un avertissement plutôt que de faire échouer tout le relevé."""
@@ -332,6 +341,8 @@ class PocketHomeClient:
                 raise ValueError("name must be 1 to 16 characters")
             name.encode("latin1")  # UnicodeEncodeError (ValueError) si hors jeu de caractères
         v = await self._head_raw(address)
+        if v[1] != HEAD_KIND:  # genre inattendu (p. ex. HD23 à l'icône changée) : ne pas écrire à l'aveugle
+            raise ValueError(f"unsupported head kind 0x{v[1]:02x} at address {address}: {v.hex()}")
         if program is not None and setpoint is None:
             # Variante (a) : changer de programme pousse aussi la consigne que ce programme impose
             # maintenant (comme l'appli PH). Sinon la centrale garde l'ancienne consigne dans la fiche

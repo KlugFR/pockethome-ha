@@ -279,6 +279,47 @@ class Heads(unittest.TestCase):
         c._ask = ask
         self.assertEqual([h.address for h in asyncio.run(c.heads())], [1])
 
+    def test_head_of_unexpected_kind_is_reported_with_its_bytes(self):
+        # Une HD23 dont l'icône a été changée renvoie un « genre » (octet 1) != 06 : on lit quand
+        # même la fiche et on lève une erreur qui porte le genre et les octets bruts, pour pouvoir
+        # ajouter ce type plus tard au lieu de deviner.
+        c = p.PocketHomeClient("unused")
+        hd23 = bytearray(self.IDLE)
+        hd23[1] = 0x17
+
+        async def ask(frame, check=None):
+            reply = bytes.fromhex("80504025") + bytes(hd23)
+            self.assertTrue(check is None or check(reply))  # accepté malgré le genre inattendu
+            return reply
+
+        c._ask = ask
+        with self.assertRaises(ValueError) as e:
+            asyncio.run(c.head(1))
+        self.assertIn("0x17", str(e.exception))
+        self.assertIn(bytes(hd23).hex(), str(e.exception))  # les octets bruts sont dans le message
+
+    def test_heads_skips_a_head_of_unknown_kind(self):
+        elements = [(0x48, 1), (0x48, 2)]
+        c = p.PocketHomeClient("unused")
+
+        async def ask(frame, check=None):
+            if frame[:2] == b"\x80\x3d":  # liste des éléments, un index à la fois
+                first, last = frame[4], frame[5]
+                if last >= len(elements):
+                    return p.REJECTED
+                body = b"".join(bytes(e) for e in elements[first : last + 1])
+                return bytes.fromhex("803d") + (0x4000 | len(body)).to_bytes(2, "big") + body
+            if frame[:2] == b"\x80\x50":  # lecture 8050 d'une tête
+                v = bytearray(self.IDLE)
+                v[2] = frame[6]
+                if frame[6] == 2:  # la tête à l'adresse 2 (HD23) renvoie un genre inattendu
+                    v[1] = 0x17
+                return bytes.fromhex("80504025") + bytes(v)
+            raise AssertionError(frame[:2].hex())
+
+        c._ask = ask
+        self.assertEqual([h.address for h in asyncio.run(c.heads())], [1])
+
 
 if __name__ == "__main__":
     unittest.main()
