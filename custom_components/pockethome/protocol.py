@@ -302,16 +302,23 @@ class PocketHomeClient:
         return sorted(a for c, a in await self.elements() if c == HEAD_CODE)
 
     async def _head_raw(self, address: int) -> bytes:
-        """Fiche brute d'une tête HD en mode 00 (cache de la centrale, jamais de radio)."""
+        """Fiche brute d'une tête HD en mode 00 (cache de la centrale, jamais de radio).
+
+        On accepte n'importe quel « genre » (octet 1) à la bonne adresse, pas seulement `06` :
+        une HD23 passée à l'icône LCD renvoie le genre `07` mais exactement la même fiche, et la
+        centrale répond à `48 06 <adr>` quel que soit le genre."""
         key = bytes([HEAD_CODE, HEAD_KIND, address, 0])
-        ok = lambda d: tlv_value(d)[:3] == key[:3] and len(tlv_value(d)) >= RECORD_LEN
+        ok = lambda d: len(tlv_value(d)) >= RECORD_LEN and tlv_value(d)[0] == HEAD_CODE and tlv_value(d)[2] == address
         return tlv_value(await self._ask(tlv(0x8050, key), ok))
 
     async def head(self, address: int) -> Head:
+        # Le genre (octet 1) suit l'icône choisie dans l'app : 06 par défaut, 07 relevé sur une HD23
+        # passée à l'icône LCD. La fiche est identique, donc on lit toute tête de code 48 quel que
+        # soit le genre (avant, un genre != 06 faisait échouer la lecture → tête « indisponible »).
         return parse_head(await self._head_raw(address))
 
     async def heads(self) -> list[Head]:
-        """Toutes les têtes lisibles ; une tête illisible (type inconnu, p. ex. une HD23 dont l'icône a été changée dans l'appli PH, ce qui modifie son type) est ignorée avec un avertissement plutôt que de faire échouer tout le relevé."""
+        """Toutes les têtes lisibles ; une tête illisible (pas de réponse, ou fiche qui ne se décode pas) est ignorée avec un avertissement plutôt que de faire échouer tout le relevé."""
         out: list[Head] = []
         for address in await self.head_addresses():
             try:
