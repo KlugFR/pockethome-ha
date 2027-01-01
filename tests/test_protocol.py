@@ -206,6 +206,9 @@ class Heads(unittest.TestCase):
 
     IDLE = bytes.fromhex("48060103012b8000000009150680260000" + b"ROOM1".ljust(16).hex() + "0182752c")
     HEATING = bytes.fromhex("48060103012b8000020064120780260000" + b"ROOM1".ljust(16).hex() + "0183172b")
+    # Vraie fiche (firmware 11.19) d'une HD23 passée à l'icône LCD : genre (octet 1) = 07, pas 06 ;
+    # le reste est identique à une tête ordinaire (adresse 2, programme 2, consigne 20.0, « koupelna »).
+    HD23_LCD = bytes.fromhex("48070202012880000000001502002600006b6f7570656c6e612020202020202020010b963dffff")
 
     def test_idle(self):
         h = p.parse_head(self.IDLE)
@@ -278,6 +281,51 @@ class Heads(unittest.TestCase):
 
         c._ask = ask
         self.assertEqual([h.address for h in asyncio.run(c.heads())], [1])
+
+    def test_reads_a_head_of_any_kind(self):
+        # Le genre suit l'icône (06 par défaut, 07 sur une HD23 à l'icône LCD) ; la fiche est identique,
+        # donc elle se parse comme une tête ordinaire au lieu d'être rejetée.
+        self.assertEqual(self.HD23_LCD[1], 0x07)
+        h = p.parse_head(self.HD23_LCD)
+        self.assertEqual((h.address, h.name, h.program, h.setpoint), (2, "koupelna", 2, 20.0))
+
+    def test_head_read_accepts_another_kind_at_the_right_address(self):
+        c, seen = p.PocketHomeClient("unused"), []
+
+        async def ask(frame, check=None):
+            seen.append(frame.hex())
+            other = bytearray(self.HD23_LCD)
+            other[2] = 7
+            self.assertFalse(check(p.tlv(0x8050, bytes(other))))  # autre adresse : refusée
+            reply = p.tlv(0x8050, self.HD23_LCD)  # genre 0x07, adresse 2 : acceptée
+            self.assertTrue(check(reply))
+            return reply
+
+        c._ask = ask
+        self.assertEqual(asyncio.run(c.head(2)).name, "koupelna")
+        self.assertEqual(seen, ["8050000448060200"])  # on demande toujours 48 06
+
+    def test_heads_includes_a_head_of_another_kind(self):
+        elements = [(0x48, 1), (0x48, 2)]
+        c = p.PocketHomeClient("unused")
+
+        async def ask(frame, check=None):
+            if frame[:2] == b"\x80\x3d":  # liste des éléments, un index à la fois
+                first, last = frame[4], frame[5]
+                if last >= len(elements):
+                    return p.REJECTED
+                body = b"".join(bytes(e) for e in elements[first : last + 1])
+                return bytes.fromhex("803d") + (0x4000 | len(body)).to_bytes(2, "big") + body
+            if frame[:2] == b"\x80\x50":  # lecture 8050 d'une tête
+                if frame[6] == 2:  # la tête à l'adresse 2 est une HD23 (genre 0x07)
+                    return p.tlv(0x8050, self.HD23_LCD)
+                v = bytearray(self.IDLE)
+                v[2] = frame[6]
+                return bytes.fromhex("80504025") + bytes(v)
+            raise AssertionError(frame[:2].hex())
+
+        c._ask = ask
+        self.assertEqual(sorted(h.address for h in asyncio.run(c.heads())), [1, 2])
 
 
 if __name__ == "__main__":
