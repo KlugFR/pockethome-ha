@@ -116,14 +116,15 @@ def build_write(v: bytes, *, setpoint: float, auto: bool, off: bool, program: in
 def build_head_write(v: bytes, *, program: int | None = None, setpoint: float | None = None, name: str | None = None) -> bytes:
     """Valeur d'une écriture 0050 d'une tête HD (30 octets), refaite depuis la fiche lue `v`.
 
-    Même disposition que `build_write`, mais préfixe `48 06` (tête, pas pièce) et octet de mode
-    toujours `02` : la tête n'a pas de drapeau éteint. Vérifié sur firmware 11.17 (changement de
-    programme et de consigne relus octet par octet, seul l'octet voulu et l'horodatage changent).
+    Même disposition que `build_write`, mais préfixe tête (code `48`) et octet de mode toujours `02`
+    (la tête n'a pas de drapeau éteint). On réécrit le « genre » (octet 1) tel qu'il a été lu (`v[1]`,
+    p. ex. `07` pour une HD23 à l'icône LCD) et non `06` en dur : sinon l'écriture ramène la tête au
+    genre `06` et l'app affiche l'icône non-LCD (issue #5). Vérifié sur firmware 11.17 et 11.19.
     """
     if len(v) < RECORD_LEN or v[0] != HEAD_CODE:
         raise ValueError("invalid valve head record")
     return (
-        bytes([HEAD_CODE, HEAD_KIND, v[2], 0x01, v[3] if program is None else program, 0x02, v[5] if setpoint is None else round(setpoint * 2), 0, 0, 0, 0, 0])
+        bytes([HEAD_CODE, v[1], v[2], 0x01, v[3] if program is None else program, 0x02, v[5] if setpoint is None else round(setpoint * 2), 0, 0, 0, 0, 0])
         + (v[17:33] if name is None else name.encode("latin1").ljust(16, b" "))
         + bytes([v[33], v[14]])
     )
@@ -348,8 +349,10 @@ class PocketHomeClient:
                 setpoint = program_setpoint(await self.program(program), datetime.now())
             except (ConnectionError, ValueError) as err:
                 _LOGGER.warning("programme %s illisible, consigne de la tête %s inchangée : %s", program, address, err)
-        key = bytes([HEAD_CODE, HEAD_KIND, address])
-        await self._ask(tlv(0x0050, build_head_write(v, program=program, setpoint=setpoint, name=name)), lambda d: tlv_value(d)[:3] == key)
+        # La réponse (fiche 8050) porte le genre réel de la tête (p. ex. 07), pas forcément 06 :
+        # on vérifie le code et l'adresse, pas le genre.
+        ok = lambda d: len(tlv_value(d)) >= RECORD_LEN and tlv_value(d)[0] == HEAD_CODE and tlv_value(d)[2] == address
+        await self._ask(tlv(0x0050, build_head_write(v, program=program, setpoint=setpoint, name=name)), ok)
         await asyncio.sleep(1)
         new = await self.head(address)
         if (program is not None and new.program != program) or (setpoint is not None and new.setpoint != setpoint) or (name is not None and new.name != name):

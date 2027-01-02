@@ -356,18 +356,24 @@ class FactoryProgramTest(unittest.TestCase):
 
 
 class HeadWrite(unittest.TestCase):
-    """Écriture dans une tête HD : trame 0050 préfixée 48 06 (vérifiée sur firmware 11.17)."""
+    """Écriture dans une tête HD : trame 0050, code 48, genre relu tel quel (vérifiée sur 11.17 et 11.19)."""
 
     IDLE = Heads.IDLE  # adresse 1, programme 3, consigne 0x2b, nom "ROOM1", v[33]=0x01, v[14]=0x26
 
     def test_build_head_write_layout(self):
         f = p.build_head_write(self.IDLE, program=2)
         self.assertEqual(len(f), 30)
-        self.assertEqual(f[:6], bytes([0x48, 0x06, 1, 0x01, 2, 0x02]))  # tête, adresse, 01, programme, mode 02
+        self.assertEqual(f[:6], bytes([0x48, 0x06, 1, 0x01, 2, 0x02]))  # tête, genre 06, adresse, 01, programme, mode 02
         self.assertEqual(f[6], self.IDLE[5])  # consigne inchangée
         self.assertEqual(f[7:12], bytes(5))
         self.assertEqual(f[12:28], self.IDLE[17:33])  # nom inchangé
         self.assertEqual(f[28:30], bytes([self.IDLE[33], self.IDLE[14]]))
+
+    def test_preserves_the_kind_byte(self):
+        # HD23 à l'icône LCD (genre 07) : l'écriture garde le genre lu, sinon l'app repasse à l'icône
+        # non-LCD (issue #5). Vérifié en direct sur 11.19 : la centrale accepte l'écriture 48 07.
+        f = p.build_head_write(Heads.HD23_LCD, program=3)
+        self.assertEqual(f[:5], bytes([0x48, 0x07, 2, 0x01, 3]))  # code, genre 07 conservé, adresse 2, 01, programme
 
     def test_program_replaced_only_when_given(self):
         same = p.build_head_write(self.IDLE)
